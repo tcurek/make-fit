@@ -1,0 +1,135 @@
+package com.makefit
+
+import androidx.room.*
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.serialization.encodeToString
+
+class Converters {
+    @TypeConverter fun mealFoods(value: List<MealFood>): String = backupJson.encodeToString(value)
+    @TypeConverter fun mealFoods(value: String): List<MealFood> = backupJson.decodeFromString(value)
+    @TypeConverter fun nutrition(value: Nutrition): String = backupJson.encodeToString(value)
+    @TypeConverter fun nutrition(value: String): Nutrition = backupJson.decodeFromString(value)
+    @TypeConverter fun servings(value: List<Serving>): String = backupJson.encodeToString(value)
+    @TypeConverter fun servings(value: String): List<Serving> = backupJson.decodeFromString(value)
+    @TypeConverter fun tags(value: List<String>): String = backupJson.encodeToString(value)
+    @TypeConverter fun tags(value: String): List<String> = backupJson.decodeFromString(value)
+    @TypeConverter fun items(value: List<WorkoutItem>): String = backupJson.encodeToString(value)
+    @TypeConverter fun items(value: String): List<WorkoutItem> = backupJson.decodeFromString(value)
+}
+@Dao
+interface FitDao {
+    @Query("SELECT * FROM saved_meals ORDER BY name") fun savedMeals(): Flow<List<SavedMeal>>
+    @Query("SELECT * FROM saved_meals") suspend fun allSavedMeals(): List<SavedMeal>
+    @Upsert suspend fun savedMeal(value: SavedMeal)
+    @Query("DELETE FROM saved_meals") suspend fun clearSavedMeals()
+    @Query("DELETE FROM saved_meals WHERE id = :id") suspend fun deleteSavedMeal(id: String)
+    @Query("SELECT * FROM foods ORDER BY name") fun foods(): Flow<List<Food>>
+    @Query("SELECT * FROM meal_entries ORDER BY rowid") fun entries(): Flow<List<MealEntry>>
+    @Query("SELECT * FROM exercises ORDER BY name") fun exercises(): Flow<List<Exercise>>
+    @Query("SELECT * FROM routines ORDER BY name") fun routines(): Flow<List<Routine>>
+    @Query("SELECT * FROM sessions ORDER BY date DESC, rowid") fun sessions(): Flow<List<Session>>
+    @Query("SELECT * FROM weights ORDER BY date") fun weights(): Flow<List<Weight>>
+    @Query("SELECT * FROM profile WHERE id = 1") fun profile(): Flow<Profile?>
+    @Upsert suspend fun food(value: Food)
+    @Upsert suspend fun entry(value: MealEntry)
+    @Upsert suspend fun exercise(value: Exercise)
+    @Upsert suspend fun routine(value: Routine)
+    @Upsert suspend fun session(value: Session)
+    @Upsert suspend fun weight(value: Weight)
+    @Upsert suspend fun profile(value: Profile)
+    @Query("DELETE FROM foods WHERE id = :id") suspend fun deleteFood(id: String)
+    @Query("DELETE FROM exercises WHERE id = :id") suspend fun deleteExercise(id: String)
+    @Query("DELETE FROM routines WHERE id = :id") suspend fun deleteRoutine(id: String)
+    @Query("DELETE FROM meal_entries WHERE id = :id") suspend fun deleteEntry(id: String)
+    @Query("DELETE FROM sessions WHERE id = :id") suspend fun deleteSession(id: String)
+    @Query("DELETE FROM weights WHERE date = :date") suspend fun deleteWeight(date: String)
+    @Query("DELETE FROM foods") suspend fun clearFoods()
+    @Query("DELETE FROM meal_entries") suspend fun clearEntries()
+    @Query("DELETE FROM exercises") suspend fun clearExercises()
+    @Query("DELETE FROM routines") suspend fun clearRoutines()
+    @Query("DELETE FROM sessions") suspend fun clearSessions()
+    @Query("DELETE FROM weights") suspend fun clearWeights()
+    @Query("DELETE FROM profile") suspend fun clearProfile()
+    @Query("SELECT * FROM foods") suspend fun allFoods(): List<Food>
+    @Query("SELECT * FROM meal_entries") suspend fun allEntries(): List<MealEntry>
+    @Query("SELECT * FROM exercises") suspend fun allExercises(): List<Exercise>
+    @Query("SELECT * FROM routines") suspend fun allRoutines(): List<Routine>
+    @Query("SELECT * FROM sessions") suspend fun allSessions(): List<Session>
+    @Query("SELECT * FROM weights") suspend fun allWeights(): List<Weight>
+    @Query("SELECT * FROM profile WHERE id = 1") suspend fun currentProfile(): Profile?
+}
+@Database(entities = [Food::class, MealEntry::class, Exercise::class, Routine::class, Session::class, Weight::class, Profile::class, SavedMeal::class], version = 5, exportSchema = true)
+@TypeConverters(Converters::class)
+abstract class FitDatabase : RoomDatabase() {
+    abstract fun dao(): FitDao
+    companion object {
+        val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS saved_meals (id TEXT NOT NULL, name TEXT NOT NULL, foods TEXT NOT NULL, PRIMARY KEY(id))")
+                db.execSQL("ALTER TABLE meal_entries ADD COLUMN foods TEXT NOT NULL DEFAULT '[]'")
+            }
+        }
+        val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE foods ADD COLUMN photos TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL("ALTER TABLE profile ADD COLUMN weightUnit TEXT NOT NULL DEFAULT 'Kg'")
+            }
+        }
+        val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE foods ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'")
+            }
+        }
+        val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE foods ADD COLUMN description TEXT NOT NULL DEFAULT ''")
+            }
+        }
+    }
+}
+
+class Repository(val db: FitDatabase) {
+    val dao = db.dao()
+    private val foodState = combine(dao.foods(), dao.entries(), dao.savedMeals()) { f, e, m -> Triple(f, e, m) }
+    private val trainingState = combine(dao.exercises(), dao.routines(), dao.sessions()) { e, r, s -> Triple(e, r, s) }
+    val state: Flow<Backup> = combine(foodState, trainingState, dao.weights(), dao.profile()) { food, training, weights, profile ->
+        Backup(foods = food.first, entries = food.second, savedMeals = food.third, exercises = training.first, routines = training.second, sessions = training.third, weights = weights, profile = profile ?: Profile())
+    }
+    suspend fun snapshot(): Backup = db.withTransaction {
+        Backup(foods = dao.allFoods(), entries = dao.allEntries(), savedMeals = dao.allSavedMeals(), exercises = dao.allExercises(), routines = dao.allRoutines(), sessions = dao.allSessions(), weights = dao.allWeights(), profile = dao.currentProfile() ?: Profile())
+    }
+    suspend fun restore(backup: Backup) {
+        backup.validate()
+        db.withTransaction {
+            dao.clearEntries(); dao.clearFoods(); dao.clearSavedMeals(); dao.clearExercises(); dao.clearRoutines(); dao.clearSessions(); dao.clearWeights(); dao.clearProfile()
+            backup.savedMeals.forEach { dao.savedMeal(it) }
+            backup.foods.forEach { dao.food(it) }; backup.entries.forEach { dao.entry(it) }
+            backup.exercises.forEach { dao.exercise(it) }; backup.routines.forEach { dao.routine(it) }
+            backup.sessions.forEach { dao.session(it) }; backup.weights.forEach { dao.weight(it) }; dao.profile(backup.profile)
+        }
+    }
+    suspend fun saveWeight(weight: Weight, unit: WeightUnit) = db.withTransaction {
+        Backup(weights = listOf(weight)).validate()
+        dao.weight(weight)
+        dao.profile((dao.currentProfile() ?: Profile()).copy(weightUnit = unit))
+    }
+    suspend fun saveEntry(entry: MealEntry) = db.withTransaction {
+        Backup(entries = listOf(entry)).validate()
+        (dao.allEntries().filter { it.date == entry.date && it.id != entry.id } + entry).totals()
+        dao.entry(entry)
+    }
+    suspend fun copyMeals(source: String, destination: String, meal: String?) {
+        java.time.LocalDate.parse(destination)
+        db.withTransaction {
+            val existing = dao.allEntries()
+            val copies = existing.filter { it.date == source && (meal == null || it.meal == meal) }
+                .map { it.copy(id = newId(), date = destination) }
+            (existing.filter { it.date == destination } + copies).totals()
+            copies.forEach { dao.entry(it) }
+        }
+    }
+    suspend fun startRoutine(routine: Routine, date: java.time.LocalDate) = db.withTransaction {
+        dao.session(Session(date = date.toString(), name = routine.name, items = routine.items.map { it.copy(id = newId(), completed = false) }))
+    }
+}
