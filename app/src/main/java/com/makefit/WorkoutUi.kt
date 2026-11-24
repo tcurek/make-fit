@@ -1,6 +1,9 @@
 package com.makefit
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.Modifier
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -16,9 +19,9 @@ import androidx.compose.ui.unit.dp
         requireName(name)
         save(Exercise(exercise?.id ?: newId(), name.trim(), description, ExerciseType.valueOf(type), tags.split(',').map { it.trim() }.filter { it.isNotBlank() }.distinct()))
     }) {
-        Field("Exercise name", name, { name = it }); Field("Short description", description, { description = it }, singleLine = false)
+        Field("Exercise name", name, { name = it }, capitalizeFirst = true); Field("Short description", description, { description = it }, singleLine = false, capitalizeFirst = true)
         Choices("Type", ExerciseType.entries.map { it.name }, type, { type = it })
-        Field("Tags (comma separated)", tags, { tags = it })
+        Field("Tags (comma separated)", tags, { tags = it }, capitalizeFirst = true)
         Text("Examples: Day 3, Chest, Legs. Changes do not alter saved workouts or routines.")
     }
 }
@@ -67,7 +70,7 @@ import androidx.compose.ui.unit.dp
         requireName(name); if (routine) require(items.isNotEmpty()) { "Add at least one exercise." }
         items.forEach { it.validate() }; save(name.trim(), items)
     }) {
-        Field(if (routine) "Routine name" else "Session name", name, { name = it })
+        Field(if (routine) "Routine name" else "Session name", name, { name = it }, capitalizeFirst = true)
         Text(if (routine) "Ordered exercises with editable default sets and targets." else "Planned exercises count only after you mark them complete.")
         items.forEachIndexed { index, item ->
             Section("${index + 1}. ${item.name}") {
@@ -98,17 +101,24 @@ import androidx.compose.ui.unit.dp
         Text("${c.minutes.pretty()} min" + (c.distance?.let { " · ${it.pretty()} km" } ?: "") + (c.pace?.let { " · ${it.pretty()} min/km" } ?: "") + (c.incline?.let { " · ${it.pretty()}% incline" } ?: ""))
     }
 }
-@Composable fun WorkoutsScreen(state: Backup, date: LocalDate, repo: Repository, notify: (suspend () -> Unit) -> Unit) {
+@Composable fun WorkoutsScreen(state: Backup, date: LocalDate, repo: Repository, notify: (suspend () -> Unit) -> Unit, openLibrary: () -> Unit) {
     var deletion by remember { mutableStateOf<DeleteRequest?>(null) }
     var exerciseEditor by remember { mutableStateOf(false) }
-    var exercise by remember { mutableStateOf<Exercise?>(null) }
     var routineEditor by remember { mutableStateOf(false) }
     var routine by remember { mutableStateOf<Routine?>(null) }
     var sessionEditor by remember { mutableStateOf(false) }
     var session by remember { mutableStateOf<Session?>(null) }
-    var query by rememberSaveable { mutableStateOf("") }
+    var repeatPicker by remember { mutableStateOf(false) }
+    Text("Workouts", style = MaterialTheme.typography.headlineSmall)
+    ActionRow {
+        OutlinedButton(onClick = openLibrary) { Text("Exercise library") }
+        TextButton(onClick = { exerciseEditor = true }) { Text("Create exercise") }
+    }
     Section("Daily sessions") {
-        Button(onClick = { session = null; sessionEditor = true }) { Text("New session") }
+        ActionRow {
+            Button(onClick = { session = null; sessionEditor = true }) { Text("New session") }
+            TextButton(onClick = { repeatPicker = true }) { Text("Repeat a previous session") }
+        }
         val sessions = state.sessions.filter { it.date == date.toString() }
         if (sessions.isEmpty()) Text("No sessions yet. Start a routine or create a session.")
         sessions.forEach { s ->
@@ -141,28 +151,30 @@ import androidx.compose.ui.unit.dp
             }
         }
     }
-    Section("Repeat a previous session") {
-        state.sessions.filter { it.date != date.toString() }.take(12).forEach { s ->
-            OutlinedButton(onClick = { notify { repo.dao.session(s.repeated(date)) } }) { Text("Repeat ${s.name} · ${s.date}") }
-        }
-        Text("Repeated sessions keep values but reset all completion marks.")
-    }
-    Section("Exercise library") {
-        Button(onClick = { exercise = null; exerciseEditor = true }) { Text("Create exercise") }
-        Field("Search exercise or tag", query, { query = it })
-        state.exercises.filter { it.name.contains(query, true) || it.tags.any { t -> t.contains(query, true) } }.forEach { e ->
-            Text(e.name, style = MaterialTheme.typography.titleSmall); Text("${e.type.name} · ${e.tags.joinToString(" · ")}")
-            if (e.description.isNotBlank()) Text(e.description)
-            ActionRow {
-                TextButton(onClick = { exercise = e; exerciseEditor = true }) { Text("Edit ${e.name}") }
-                TextButton(onClick = {
-                    deletion = DeleteRequest(e.name, "Delete this exercise from your library? Existing routines and logged workouts will be kept.") { repo.dao.deleteExercise(e.id) }
-                }) { Text("Delete exercise") }
-            }
-        }
+    if (repeatPicker) {
+        val previous = state.sessions.filter { it.date != date.toString() }.sortedByDescending { it.date }
+        AlertDialog(
+            onDismissRequest = { repeatPicker = false },
+            title = { Text("Repeat a previous session") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Repeated sessions keep values but reset all completion marks.")
+                    if (previous.isEmpty()) Text("No previous sessions yet.")
+                    LazyColumn(Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(previous, key = { it.id }) { s ->
+                            OutlinedButton(onClick = {
+                                notify { repo.dao.session(s.repeated(date)) }
+                                repeatPicker = false
+                            }, modifier = Modifier.fillMaxWidth()) { Text("Repeat ${s.name} · ${s.date}") }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { repeatPicker = false }) { Text("Close") } }
+        )
     }
     deletion?.let { DeleteConfirmation(it) { deletion = null } }
-    if (exerciseEditor) ExerciseEditor(exercise, { exerciseEditor = false }, { repo.dao.exercise(it) })
+    if (exerciseEditor) ExerciseEditor(null, { exerciseEditor = false }, { repo.dao.exercise(it) })
     if (routineEditor) WorkoutEditor("Routine", routine?.name ?: "", routine?.items ?: emptyList(), state.exercises, true, { routineEditor = false }, { name, items ->
         repo.dao.routine(Routine(routine?.id ?: newId(), name, items.map { it.copy(completed = false) }))
     })

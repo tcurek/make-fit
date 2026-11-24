@@ -1,5 +1,18 @@
 # Verification
 
+## Workout library and daily overview
+- Workouts now focuses on daily sessions and routines, with links to the exercise library and quick exercise creation. Previous-session repetition opens an on-demand picker instead of a permanent history list.
+- Exercise library matches the food library structure: fixed search/create controls, a keyed lazy list of cards, empty/search states, editing, confirmed deletion, and back navigation with Workouts selected.
+- Day shows completed exercise/session counts and the weekly session total, without listing exercise names.
+- `testDebugUnitTest` (42 tests), `assembleDebug`, `assembleDebugAndroidTest`, and `lintDebug`: passed.
+- Added library scrolling/search/back/empty-state coverage and updated routine/deletion/count-only tests. Device tests were not run: no device/emulator is connected. No visual, TalkBack, or large-text review was performed.
+
+## Library actions and food snapshots
+- Removed the library helper sentence. Search now sits above two equally sized, aligned `Add food` / `Add meal` buttons with add icons.
+- Active and archived food cards display an 88dp cropped first-photo snapshot, or a themed food icon when the photo is missing/unreadable. Photos are sampled to thumbnail size and decoded off the UI thread only for composed lazy-list cards.
+- `testDebugUnitTest`, `assembleDebug`, `assembleDebugAndroidTest`, and `lintDebug`: passed.
+- Added UI coverage for button labels, placeholder snapshots, asynchronous photo display, and photo removal. Device tests were not rerun; compatible-emulator verification remains blocked as described below.
+
 ## Dedicated food and meal library
 - Meals links to a separate library view; daily summaries no longer include the growing library list. Existing quick-create food/meal actions remain available.
 - Library retains search, creation, editing, logging, and confirmed deletion. A keyed lazy list only composes visible library entries; search stays above the list. Back returns to Meals, which stays selected in bottom navigation.

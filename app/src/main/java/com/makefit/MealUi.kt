@@ -145,7 +145,7 @@ fun SavedMealEditor(meal: SavedMeal?, foods: List<Food>, dismiss: () -> Unit, sa
         val value = SavedMeal(id = meal?.id ?: newId(), name = name.trim(), foods = items)
         value.validate(); save(value)
     }) {
-        Field("Meal name", name, { name = it })
+        Field("Meal name", name, { name = it }, capitalizeFirst = true)
         Text("Food amounts below make 1 meal. Log a whole meal or a fraction of it.")
         if (items.isNotEmpty()) NutritionText(items.fold(Nutrition()) { total, item -> total + item.nutrition() })
         items.forEachIndexed { index, item ->

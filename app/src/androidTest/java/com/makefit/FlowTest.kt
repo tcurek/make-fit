@@ -78,12 +78,16 @@ class FlowTest {
         compose.onNodeWithText("Search food, meal, brand or tag").assertDoesNotExist()
         compose.onNodeWithText("Library food 00").assertDoesNotExist()
         openLibrary()
+        compose.onNodeWithText("Manage reusable", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Add food").assertIsDisplayed()
+        compose.onNodeWithText("Add meal").assertIsDisplayed()
         compose.onNodeWithText("Meals").assertIsSelected()
         compose.onNodeWithContentDescription("View Breakfast details").assertDoesNotExist()
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Library food 39"))
         compose.onNodeWithText("Library food 39").assertIsDisplayed()
         compose.onNodeWithText("Search food, meal, brand or tag").performTextInput("food 12")
         compose.onNodeWithText("Library food 12").assertIsDisplayed()
+        compose.onNodeWithContentDescription("No photo for Library food 12").assertIsDisplayed()
         compose.onNodeWithText("Library food 39").assertDoesNotExist()
         compose.onNodeWithContentDescription("Back to meals").performClick()
         compose.onNodeWithContentDescription("View Breakfast details").assertExists()
@@ -321,19 +325,52 @@ class FlowTest {
         compose.onNodeWithText("75 cal").assertExists()
     }
 
+    @Test fun exerciseLibraryHasItsOwnSearchableScrollableView() {
+        scenario.close()
+        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), FitDatabase::class.java, "make-fit.db")
+            .addMigrations(FitDatabase.MIGRATION_1_2, FitDatabase.MIGRATION_2_3, FitDatabase.MIGRATION_3_4, FitDatabase.MIGRATION_4_5).build()
+        runBlocking {
+            repeat(40) { db.dao().exercise(Exercise(name = "Library exercise ${it.toString().padStart(2, '0')}", tags = listOf("Tag$it"))) }
+        }
+        db.close()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        await("Your day, at a glance")
+        compose.onNodeWithText("Workouts").performClick()
+        compose.onNodeWithText("Search exercise or tag").assertDoesNotExist()
+        compose.onNodeWithText("Library exercise 00").assertDoesNotExist()
+        click("Repeat a previous session")
+        compose.onNodeWithText("No previous sessions yet.").assertExists()
+        click("Close")
+        click("Exercise library")
+        compose.onNodeWithText("Workouts").assertIsSelected()
+        compose.onNodeWithText("Create exercise").assertIsDisplayed()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Library exercise 39"))
+        compose.onNodeWithText("Library exercise 39").assertIsDisplayed()
+        compose.onNodeWithText("Search exercise or tag").performTextInput("Tag12")
+        compose.onNodeWithText("Library exercise 12").assertIsDisplayed()
+        compose.onNodeWithText("Library exercise 39").assertDoesNotExist()
+        compose.onNodeWithText("Search exercise or tag").performTextReplacement("missing")
+        compose.onNodeWithText("No matching exercises.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Back to workouts").performClick()
+        compose.onNodeWithText("Daily sessions").assertExists()
+        compose.onNodeWithText("Search exercise or tag").assertDoesNotExist()
+    }
+
     @Test fun workoutsRequireConfirmationBeforeDeletion() {
         compose.onNodeWithText("Workouts").performClick()
         click("Create exercise"); input("Exercise name", "Squat"); click("Save")
-        await("Edit Squat")
+        compose.waitUntil(10000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
         click("Create routine"); input("Routine name", "Leg day"); click("Add Squat"); click("Save")
         await("Start Leg day"); click("Start Leg day")
         await("Edit session")
         click("Delete session"); compose.onNodeWithText("Delete Leg day?").assertExists(); click("Cancel")
         compose.onNodeWithText("Edit session").assertExists()
+        click("Exercise library")
         click("Delete exercise"); click("Cancel")
         compose.onNodeWithText("Edit Squat").assertExists()
         click("Delete exercise"); click("Delete")
         compose.waitUntil(10000) { compose.onAllNodesWithText("Edit Squat").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithContentDescription("Back to workouts").performClick()
         compose.onNodeWithText("Complete Squat").assertExists()
         click("Delete routine"); click("Cancel")
         compose.onNodeWithText("Start Leg day").assertExists()
@@ -347,7 +384,7 @@ class FlowTest {
     @Test fun routineLoggingRequiresExplicitCompletion() {
         compose.onNodeWithText("Workouts").performClick()
         click("Create exercise"); input("Exercise name", "Test squat"); click("Save")
-        await("Edit Test squat")
+        compose.waitUntil(10000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
         click("Create routine"); input("Routine name", "Test routine"); click("Add Test squat"); click("Save")
         await("Start Test routine")
         click("Start Test routine")
@@ -357,6 +394,10 @@ class FlowTest {
         await("Session complete")
         compose.onNodeWithText("Session complete").assertExists()
         compose.onNodeWithText("Day").performClick()
+        compose.onNodeWithText("1 exercises completed today").assertExists()
+        compose.onNodeWithText("1 of 1 sessions completed today").assertExists()
+        compose.onNodeWithText("Test squat").assertDoesNotExist()
+        compose.onNodeWithText("Test routine").assertDoesNotExist()
         click("Log a workout")
         compose.onNodeWithText("Session complete").assertExists()
     }

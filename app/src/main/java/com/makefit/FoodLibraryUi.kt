@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -36,12 +37,19 @@ import java.time.LocalDate
                 IconButton(onClick = back) { Icon(Icons.Outlined.ArrowBack, contentDescription = "Back to meals") }
                 Text("Food & meal library", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
             }
-            Text("Manage reusable foods and meals. Log to $date.", style = MaterialTheme.typography.bodyMedium)
-            ActionRow {
-                FilledTonalButton(onClick = { createFood = true }) { Text("New food") }
-                FilledTonalButton(onClick = { createMeal = true }) { Text("New meal") }
-            }
             Field("Search food, meal, brand or tag", query, { query = it })
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                FilledTonalButton(onClick = { createFood = true }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Add food")
+                }
+                FilledTonalButton(onClick = { createMeal = true }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Add meal")
+                }
+            }
         }
         LazyColumn(
             modifier = Modifier.weight(1f),
@@ -65,7 +73,7 @@ import java.time.LocalDate
                 }
             }
             items(foods, key = { "food:${it.id}" }, contentType = { "food" }) { food ->
-                Section(food.name + if (food.brand.isBlank()) "" else " · ${food.brand}") {
+                LibraryFoodCard(food) {
                     if (food.description.isNotBlank()) Text(food.description)
                     Text("Per ${food.basisQuantity.pretty()} ${food.basisUnit}" + if (food.id in recent) " · Recent" else "")
                     NutritionText(food.nutrition)
@@ -77,7 +85,7 @@ import java.time.LocalDate
                 }
             }
             items(archived, key = { "archived:${it.id}" }, contentType = { "archived" }) { food ->
-                Section("${food.name} · Archived") {
+                LibraryFoodCard(food, archived = true) {
                     TextButton(onClick = { deleteFood(food) }) { Text("Delete food") }
                 }
             }

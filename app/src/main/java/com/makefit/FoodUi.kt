@@ -44,10 +44,10 @@ import java.time.LocalDate
         f.validate(); save(f)
     }) {
         FoodPhotos(photos, { photos = it })
-        Field("Food title (required)", name, { name = it })
-        Field("Description (optional)", description, { description = it }, singleLine = false)
-        Field("Brand (optional)", brand, { brand = it })
-        Field("Tags (comma separated)", tags, { tags = it })
+        Field("Food title (required)", name, { name = it }, capitalizeFirst = true)
+        Field("Description (optional)", description, { description = it }, singleLine = false, capitalizeFirst = true)
+        Field("Brand (optional)", brand, { brand = it }, capitalizeFirst = true)
+        Field("Tags (comma separated)", tags, { tags = it }, capitalizeFirst = true)
         HorizontalDivider(
             modifier = Modifier.padding(vertical = 8.dp),
             color = MaterialTheme.colorScheme.outlineVariant

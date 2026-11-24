@@ -143,7 +143,7 @@ import java.time.temporal.TemporalAdjusters
     Section("Movement") {
         val sessions = state.sessions.filter { it.date == date.toString() }
         Text("${sessions.flatMap { it.items }.count { it.completed }} exercises completed today")
-        sessions.flatMap { it.items }.filter { it.completed }.forEach { Text(it.name) }
+        Text("${sessions.count { it.completed }} of ${sessions.size} sessions completed today")
         Text("${weeklyCount(state.sessions, date)} completed sessions this week" + (profile.weeklySessions?.let { " / $it target" } ?: " · no target"))
         Text("Weeks start on Monday.")
         Button(onClick = onWorkouts, modifier = Modifier.fillMaxWidth()) { Text("Log a workout") }
@@ -207,7 +207,7 @@ import java.time.temporal.TemporalAdjusters
             value.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 }?.let { value = next.fromKg(unit.toKg(it)).toString() }
             unit = next
         })
-        Field("Weight (${unit.symbol})", value, { value = it }); Field("Note (optional)", note, { note = it }, singleLine = false)
+        Field("Weight (${unit.symbol})", value, { value = it }); Field("Note (optional)", note, { note = it }, singleLine = false, capitalizeFirst = true)
         Text("One record per date. Saving replaces the weight on this date.")
     }
 }
@@ -225,7 +225,7 @@ import java.time.temporal.TemporalAdjusters
         val p = Profile(name = name.trim(), weightTarget = optionalNumber(weight, "Weight target", true)?.let(unit::toKg), weightUnit = unit, calories = optionalNumber(calories, "Calories"), protein = optionalNumber(protein, "Protein"), carbs = optionalNumber(carbs, "Carbs"), fat = optionalNumber(fat, "Fat"), weeklySessions = weekly)
         p.validate(); save(p)
     }) {
-        Field("Display name", name, { name = it }); Text("All targets are optional. Enter your own values; no nutrition advice is calculated.")
+        Field("Display name", name, { name = it }, capitalizeFirst = true); Text("All targets are optional. Enter your own values; no nutrition advice is calculated.")
         Choices("Weight unit", WeightUnit.entries.map { "${it.label} (${it.symbol})" }, "${unit.label} (${unit.symbol})", { label ->
             val next = WeightUnit.entries.first { "${it.label} (${it.symbol})" == label }
             weight.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 }?.let { weight = next.fromKg(unit.toKg(it)).wholeTarget() }

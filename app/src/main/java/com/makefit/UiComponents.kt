@@ -75,8 +75,17 @@ data class DeleteRequest(val name: String, val message: String, val undoable: Bo
     )
 }
 
-@Composable fun Field(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, singleLine: Boolean = true, keyboardType: androidx.compose.ui.text.input.KeyboardType = androidx.compose.ui.text.input.KeyboardType.Text) {
-    TextField(value = value, onValueChange = onChange, label = { Text(label) }, modifier = modifier.fillMaxWidth(), singleLine = singleLine,
+@Composable fun Field(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, singleLine: Boolean = true, keyboardType: androidx.compose.ui.text.input.KeyboardType = androidx.compose.ui.text.input.KeyboardType.Text, capitalizeFirst: Boolean = false) {
+    // Only offer capitalization once per field, not again after the user deletes it.
+    // Existing text is left alone, including when editing a saved item.
+    var capitalizeNext by rememberSaveable { mutableStateOf(value.isEmpty()) }
+    TextField(value = value, onValueChange = { text ->
+        val updated = if (capitalizeFirst && capitalizeNext && text.isNotEmpty()) {
+            capitalizeNext = false
+            text.replaceFirstChar { it.titlecase() }
+        } else text
+        onChange(updated)
+    },  label = { Text(label) }, modifier = modifier.fillMaxWidth(), singleLine = singleLine,
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = keyboardType),
         shape = RoundedCornerShape(16.dp), colors = TextFieldDefaults.colors(
             focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
