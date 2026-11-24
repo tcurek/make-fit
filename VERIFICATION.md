@@ -1,5 +1,12 @@
 # Verification
 
+## Dedicated food and meal library
+- Meals links to a separate library view; daily summaries no longer include the growing library list. Existing quick-create food/meal actions remain available.
+- Library retains search, creation, editing, logging, and confirmed deletion. A keyed lazy list only composes visible library entries; search stays above the list. Back returns to Meals, which stays selected in bottom navigation.
+- `testDebugUnitTest`, `assembleDebug`, `assembleDebugAndroidTest`, and `lintDebug`: passed.
+- Updated logging/deletion flows for the new navigation and added a 40-food scrolling/search/back test. All 11 connected flow tests are blocked at Espresso initialization on API 37 (`NoSuchMethodException: android.hardware.input.InputManager.getInstance`); the API 35 AVD system image is absent. UI behavior still needs verification on a compatible emulator.
+- No new visual, TalkBack, or large-text review was performed.
+
 ## Compact meal summaries and details
 - Meal-period cards show total calories/macros and counts of logged foods/saved meals, without individual entry lists.
 - Tap a card to open a scrollable detail view with portion editing, duplication, deletion, ingredient breakdowns, and food logging.
@@ -34,7 +41,7 @@
 - `assembleDebug`, `testDebugUnitTest`, `connectedDebugAndroidTest`, and `lintDebug`: passed.
 - 20 JVM tests and 16 Android device tests passed with no failures.
 - Added coverage for fractional label portions, egg-to-weight equivalents, food-specific volume mappings, incompatible units, description backup compatibility, and Room schema 1→2 migration preserving existing labels.
-- Compose flow creates an egg label with description and a 50 g equivalent, logs 1.5 portions at lunch, changes to 100 g, and verifies 144 kcal on the dashboard.
+- Compose flow creates an egg label with description and a 50 g equivalent, logs 1.5 portions at lunch, changes to 100 g, and verifies 144 cal on the dashboard.
 - UI uses existing Material 3 form conventions; the skill search returned no verified form-specific Compose guidance. No new physical-device, TalkBack, landscape, or large-text checks were performed for this update.
 - Refreshed `artifacts/make-fit-debug.apk` and its checksum.
 

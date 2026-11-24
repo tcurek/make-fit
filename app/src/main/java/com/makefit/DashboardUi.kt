@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import kotlin.math.roundToInt
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -26,16 +28,17 @@ import java.time.temporal.TemporalAdjusters
 @Composable fun CalorieSummary(value: Double, target: Double?) {
     Section("Calories") {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column {
-                Text("${value.pretty()} kcal", style = MaterialTheme.typography.headlineMedium)
-                Text(target?.let { "/ ${it.pretty()} kcal target" } ?: "No calorie target", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            Text(
+                target?.let { "${value.pretty()} / ${it.pretty()} cal" } ?: "${value.pretty()} cal",
+                style = MaterialTheme.typography.headlineMedium
+            )
+            if (target == null) Text("No calorie target", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (target != null) {
                 val difference = value - target
                 Text(
                     when {
-                        difference > 0 -> "${difference.pretty()} kcal over"
-                        difference < 0 -> "${(-difference).pretty()} kcal under"
+                        difference > 0 -> "${difference.pretty()} cal over"
+                        difference < 0 -> "${(-difference).pretty()} cal under"
                         else -> "On target"
                     },
                     style = MaterialTheme.typography.titleMedium,
@@ -55,7 +58,8 @@ import java.time.temporal.TemporalAdjusters
     val labels = listOf("Carbs", "Fat", "Protein")
     val grams = listOf(total.carbs, total.fat, total.protein)
     val shares = total.macroShares()
-    val colors = listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.secondary)
+    val percentages = shares.map { (it * 100).roundToInt() }
+    val colors = listOf(Color(0xFF2196F3), Color(0xFFFF9800), Color(0xFFE040FB))
     Section("Macros") {
         Text("Share of macro calories", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -65,13 +69,13 @@ import java.time.temporal.TemporalAdjusters
                         Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(colors[index]))
                         Text(label, style = MaterialTheme.typography.labelLarge)
                     }
-                    Text("${(shares[index] * 100).pretty()}%", style = MaterialTheme.typography.titleLarge)
+                    Text("${percentages[index]}%", style = MaterialTheme.typography.titleLarge)
                     Text("${grams[index].pretty()} g", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp).height(10.dp).clip(RoundedCornerShape(5.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            .semantics { contentDescription = labels.indices.joinToString { "${labels[it]} ${(shares[it] * 100).pretty()}%" } }) {
+            .semantics { contentDescription = labels.indices.joinToString { "${labels[it]} ${percentages[it]}%" } }) {
             shares.forEachIndexed { index, share ->
                 if (share > 0) Box(Modifier.weight(share.toFloat()).fillMaxHeight().background(colors[index]))
             }
@@ -84,7 +88,7 @@ import java.time.temporal.TemporalAdjusters
     val available = values.mapNotNull { it.second }
     val color = MaterialTheme.colorScheme.primary
     val grid = MaterialTheme.colorScheme.outlineVariant
-    val summary = if (available.isEmpty()) "No recorded data." else "${available.size} recorded points. Range ${available.min().pretty()}–${available.max().pretty()} $unit. Latest ${available.last().pretty()} $unit."
+    val summary = if (available.isEmpty()) "No recorded data." else "${available.size} recorded points. Range ${available.min().roundToInt()}–${available.max().roundToInt()} $unit. Latest ${available.last().roundToInt()} $unit."
     Section(title) {
         Text(summary)
         Canvas(Modifier.fillMaxWidth().height(140.dp).semantics { contentDescription = "$title ${if (bars) "bar" else "line"} chart. $summary Missing days are gaps. Expand daily data for all values." }) {
@@ -120,7 +124,7 @@ import java.time.temporal.TemporalAdjusters
             if (values.size > 1) Text(values.last().first, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         TextButton(onClick = { showData = !showData }) { Text(if (showData) "Hide daily data" else "Show accessible data list") }
-        if (showData) values.forEach { (date, value) -> Text("$date: ${value?.let { "${it.pretty()} $unit" } ?: "Not recorded"}") }
+        if (showData) values.forEach { (date, value) -> Text("$date: ${value?.let { "${it.roundToInt()} $unit" } ?: "Not recorded"}") }
     }
 }
 @Composable fun DayScreen(state: Backup, date: LocalDate, onMeals: () -> Unit, onWorkouts: () -> Unit, onWeight: () -> Unit) {
@@ -128,7 +132,7 @@ import java.time.temporal.TemporalAdjusters
     val total = entries.totals()
     val profile = state.profile
     val weightUnit = profile.weightUnit
-    fun displayWeight(kg: Double) = "${weightUnit.fromKg(kg).pretty()} ${weightUnit.symbol}"
+    fun displayWeight(kg: Double) = "${weightUnit.fromKg(kg).roundToInt()} ${weightUnit.symbol}"
     Text(if (profile.name.isBlank()) "Your day, at a glance" else "${profile.name}’s day", style = MaterialTheme.typography.headlineSmall)
     CalorieSummary(total.calories, profile.calories)
     MacroSummary(total)
@@ -145,19 +149,9 @@ import java.time.temporal.TemporalAdjusters
         Button(onClick = onWorkouts, modifier = Modifier.fillMaxWidth()) { Text("Log a workout") }
     }
     Section("Body weight") {
-        val today = state.weights.find { it.date == date.toString() }
-        Text(today?.let { "${displayWeight(it.kg)} on $date" } ?: "No weight recorded for $date")
-        val latest = state.weights.maxByOrNull { it.date }
-        latest?.let { Text("Latest recorded: ${displayWeight(it.kg)} · ${it.date}") }
-        profile.weightTarget?.let { target ->
-            Text("Target: ${displayWeight(target)}")
-            val first = state.weights.minByOrNull { it.date }
-            if (first != null && latest != null) {
-                Text("${displayWeight(kotlin.math.abs(latest.kg - target))} from target")
-                val span = kotlin.math.abs(first.kg - target)
-                if (span > 0) LinearProgressIndicator(progress = { (1 - kotlin.math.abs(latest.kg - target) / span).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-            }
-        }
+        val current = state.weights.filter { it.date <= date.toString() }.maxByOrNull { it.date }
+        Text("Current: ${current?.let { displayWeight(it.kg) } ?: "Not recorded"}")
+        Text("Target: ${profile.weightTarget?.let { displayWeight(it) } ?: "Not set"}")
         Button(onClick = onWeight, modifier = Modifier.fillMaxWidth()) { Text("Record weight") }
     }
 }
@@ -181,12 +175,12 @@ import java.time.temporal.TemporalAdjusters
 @Composable fun DashboardScreen(state: Backup, date: LocalDate) {
     var days by rememberSaveable { mutableStateOf(7) }
     val weightUnit = state.profile.weightUnit
-    fun displayWeight(kg: Double) = "${weightUnit.fromKg(kg).pretty()} ${weightUnit.symbol}"
+    fun displayWeight(kg: Double) = "${weightUnit.fromKg(kg).roundToInt()} ${weightUnit.symbol}"
     Text("Your trends", style = MaterialTheme.typography.headlineSmall)
     HistoryRangePicker(date, days, { days = it })
     val dates = historyDates(date, days)
     val totals = dates.map { d -> d.toString() to state.entries.filter { it.date == d.toString() }.totals() }
-    HistoryChart("Calories", totals.map { it.first to it.second.calories }, "kcal", bars = true)
+    HistoryChart("Calories", totals.map { it.first to it.second.calories }, "cal", bars = true)
     HistoryChart("Protein", totals.map { it.first to it.second.protein }, "g", bars = true)
     HistoryChart("Carbs", totals.map { it.first to it.second.carbs }, "g", bars = true)
     HistoryChart("Fat", totals.map { it.first to it.second.fat }, "g", bars = true)
@@ -237,7 +231,7 @@ import java.time.temporal.TemporalAdjusters
             weight.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 }?.let { weight = next.fromKg(unit.toKg(it)).wholeTarget() }
             unit = next
         })
-        Field("Target weight (${unit.symbol})", weight, { weight = it }); Field("Daily calories (kcal)", calories, { calories = it })
+        Field("Target weight (${unit.symbol})", weight, { weight = it }); Field("Daily calories (cal)", calories, { calories = it })
         Field("Daily protein (g)", protein, { protein = it }); Field("Daily carbs (g)", carbs, { carbs = it }); Field("Daily fat (g)", fat, { fat = it })
         Field("Workout sessions per week", sessions, { sessions = it })
     }

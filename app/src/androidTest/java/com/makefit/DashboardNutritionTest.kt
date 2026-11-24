@@ -40,16 +40,48 @@ class DashboardNutritionTest {
         compose.onNodeWithText("2024-02-28: 30 g").assertExists()
     }
 
+    @Test fun historyRoundsSummaryAndAccessibleValues() {
+        compose.setContent {
+            MaterialTheme {
+                HistoryChart("Weight trend", listOf("2024-02-26" to 72.2, "2024-02-27" to null, "2024-02-28" to 72.8), "kg")
+            }
+        }
+        compose.onNodeWithText("2 recorded points. Range 72–73 kg. Latest 73 kg.").assertExists()
+        compose.onNodeWithContentDescription("Range 72–73 kg. Latest 73 kg.", substring = true).assertExists()
+        compose.onNodeWithText("Show accessible data list").performClick()
+        compose.onNodeWithText("2024-02-26: 72 kg").assertExists()
+        compose.onNodeWithText("2024-02-27: Not recorded").assertExists()
+        compose.onNodeWithText("2024-02-28: 73 kg").assertExists()
+    }
+
+    @Test fun dashboardRoundsSmallWeightChangeToZero() {
+        val state = Backup(weights = listOf(Weight("2024-02-26", 72.6), Weight("2024-02-28", 72.4)))
+        compose.setContent {
+            MaterialTheme { Column { DashboardScreen(state, LocalDate.of(2024, 2, 28)) } }
+        }
+        compose.onNodeWithText("0 kg between first and last recorded weights in this range.").assertExists()
+    }
+
+    @Test fun dashboardRoundsWeightChangeAfterConvertingToPounds() {
+        val state = Backup(
+            weights = listOf(Weight("2024-02-26", 72.6), Weight("2024-02-28", 71.8)),
+            profile = Profile(weightUnit = WeightUnit.Lb)
+        )
+        compose.setContent {
+            MaterialTheme { Column { DashboardScreen(state, LocalDate.of(2024, 2, 28)) } }
+        }
+        compose.onNodeWithText("-2 lb between first and last recorded weights in this range.").assertExists()
+    }
+
     @Test fun caloriesShowTargetAndUnderAmount() {
         compose.setContent { MaterialTheme { CalorieSummary(1500.0, 2000.0) } }
-        compose.onNodeWithText("1500 kcal").assertExists()
-        compose.onNodeWithText("/ 2000 kcal target").assertExists()
-        compose.onNodeWithText("500 kcal under").assertExists()
+        compose.onNodeWithText("1500 / 2000 cal").assertExists()
+        compose.onNodeWithText("500 cal under").assertExists()
     }
 
     @Test fun caloriesShowOverAmountWithZeroTarget() {
         compose.setContent { MaterialTheme { CalorieSummary(200.0, 0.0) } }
-        compose.onNodeWithText("200 kcal over").assertExists()
+        compose.onNodeWithText("200 cal over").assertExists()
     }
 
     @Test fun caloriesShowOnTarget() {
@@ -63,6 +95,44 @@ class DashboardNutritionTest {
         compose.onNodeWithText("36%").assertExists()
         compose.onNodeWithText("24%").assertExists()
         compose.onNodeWithContentDescription("Carbs 40%, Fat 36%, Protein 24%").assertExists()
+    }
+
+    @Test fun macroPercentagesRoundToWholeNumbers() {
+        compose.setContent { MaterialTheme { MacroSummary(Nutrition(carbs = 1.0, fat = 1.0, protein = 1.0)) } }
+        compose.onAllNodesWithText("24%").assertCountEquals(2)
+        compose.onNodeWithText("53%").assertExists()
+        compose.onNodeWithContentDescription("Carbs 24%, Fat 53%, Protein 24%").assertExists()
+    }
+
+    @Test fun bodyWeightShowsOnlyRoundedCurrentAndTarget() {
+        val state = Backup(
+            weights = listOf(Weight("2024-02-27", 72.6), Weight("2024-03-01", 74.0)),
+            profile = Profile(weightTarget = 65.4)
+        )
+        compose.setContent {
+            MaterialTheme { Column { DayScreen(state, LocalDate.of(2024, 2, 28), {}, {}, {}) } }
+        }
+        compose.onNodeWithText("Current: 73 kg").assertExists()
+        compose.onNodeWithText("Target: 65 kg").assertExists()
+        compose.onNodeWithText("Latest recorded:", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("from target", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun bodyWeightRoundsAfterConvertingToPounds() {
+        val state = Backup(weights = listOf(Weight("2024-02-28", 72.6)), profile = Profile(weightTarget = 65.4, weightUnit = WeightUnit.Lb))
+        compose.setContent {
+            MaterialTheme { Column { DayScreen(state, LocalDate.of(2024, 2, 28), {}, {}, {}) } }
+        }
+        compose.onNodeWithText("Current: 160 lb").assertExists()
+        compose.onNodeWithText("Target: 144 lb").assertExists()
+    }
+
+    @Test fun bodyWeightHandlesMissingCurrentAndTarget() {
+        compose.setContent {
+            MaterialTheme { Column { DayScreen(Backup(), LocalDate.of(2024, 2, 28), {}, {}, {}) } }
+        }
+        compose.onNodeWithText("Current: Not recorded").assertExists()
+        compose.onNodeWithText("Target: Not set").assertExists()
     }
 
     @Test fun emptyNutritionHasNoTargetOrInventedMacroSplit() {

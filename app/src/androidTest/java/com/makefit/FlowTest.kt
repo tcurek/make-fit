@@ -33,10 +33,17 @@ class FlowTest {
     private fun click(text: String) {
         val matcher = hasText(text) and hasClickAction() and !hasSetTextAction()
         val node = compose.onNode(matcher)
-        if (compose.onAllNodes(matcher and hasAnyAncestor(hasScrollAction())).fetchSemanticsNodes().isNotEmpty()) node.performScrollTo()
+        val lazyList = hasScrollToIndexAction()
+        if (compose.onAllNodes(matcher and hasAnyAncestor(lazyList)).fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNode(lazyList).performScrollToNode(matcher)
+        } else if (compose.onAllNodes(matcher and hasAnyAncestor(hasScrollAction())).fetchSemanticsNodes().isNotEmpty()) node.performScrollTo()
         node.performClick()
     }
+    private fun openLibrary() { click("Food & meal library") }
     private fun openMeal(meal: String) {
+        if (compose.onAllNodesWithContentDescription("Back to meals").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithContentDescription("Back to meals").performClick()
+        }
         compose.onNodeWithContentDescription("View $meal details").performScrollTo().performClick()
     }
     private fun closeMeal() { compose.onNodeWithContentDescription("Close meal details").performClick() }
@@ -55,6 +62,32 @@ class FlowTest {
         compose.onNodeWithText("Record weight").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Dashboard").performClick()
         compose.onNodeWithText("90 days").assertIsSelected()
+    }
+
+    @Test fun libraryHasItsOwnSearchableScrollableViewAndReturnsToMeals() {
+        scenario.close()
+        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), FitDatabase::class.java, "make-fit.db")
+            .addMigrations(FitDatabase.MIGRATION_1_2, FitDatabase.MIGRATION_2_3, FitDatabase.MIGRATION_3_4, FitDatabase.MIGRATION_4_5).build()
+        runBlocking {
+            repeat(40) { db.dao().food(Food(name = "Library food ${it.toString().padStart(2, '0')}")) }
+        }
+        db.close()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        await("Your day, at a glance")
+        compose.onNodeWithText("Meals").performClick()
+        compose.onNodeWithText("Search food, meal, brand or tag").assertDoesNotExist()
+        compose.onNodeWithText("Library food 00").assertDoesNotExist()
+        openLibrary()
+        compose.onNodeWithText("Meals").assertIsSelected()
+        compose.onNodeWithContentDescription("View Breakfast details").assertDoesNotExist()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Library food 39"))
+        compose.onNodeWithText("Library food 39").assertIsDisplayed()
+        compose.onNodeWithText("Search food, meal, brand or tag").performTextInput("food 12")
+        compose.onNodeWithText("Library food 12").assertIsDisplayed()
+        compose.onNodeWithText("Library food 39").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Back to meals").performClick()
+        compose.onNodeWithContentDescription("View Breakfast details").assertExists()
+        compose.onNodeWithText("Search food, meal, brand or tag").assertDoesNotExist()
     }
 
     @Test fun mealPickerShowsPeriodRecentsThenSearchesNamesAndTagsAsYouType() {
@@ -167,7 +200,9 @@ class FlowTest {
         compose.onNodeWithText("Food quantity").performScrollTo().performTextReplacement("200")
         click("Add food")
         click("Save")
+        openLibrary()
         await("Log meal")
+        compose.onNodeWithContentDescription("Back to meals").performClick()
         compose.onNodeWithContentDescription("Add food to Lunch").performScrollTo().performClick()
         compose.onNodeWithText("Search foods and meals").performTextInput("morning")
         compose.onNodeWithContentDescription("Add Morning bowl to Lunch").performClick()
@@ -182,14 +217,15 @@ class FlowTest {
         compose.onNodeWithText("Milk · 100 ml").assertExists()
         closeMeal()
         compose.onNodeWithText("Day").performClick()
-        compose.onNodeWithText("150 kcal").assertExists()
+        compose.onNodeWithText("150 cal").assertExists()
     }
 
     @Test fun foodLoggingAndPortionValidation() {
         compose.onNodeWithText("Meals").performClick()
         click("Food")
-        input("Food title (required)", "Test oats"); input("Calories (kcal)", "400"); input("Protein (g)", "10"); input("Carbs (g)", "60"); input("Fat (g)", "8")
+        input("Food title (required)", "Test oats"); input("Calories (cal)", "400"); input("Protein (g)", "10"); input("Carbs (g)", "60"); input("Fat (g)", "8")
         click("Save")
+        openLibrary()
         await("Log food")
         click("Log food")
         compose.onNodeWithText("Quantity").performTextReplacement("0")
@@ -204,7 +240,7 @@ class FlowTest {
         await("Edit portion")
         closeMeal()
         compose.onNodeWithText("Day").performClick()
-        compose.onNodeWithText("200 kcal").assertExists()
+        compose.onNodeWithText("200 cal").assertExists()
         compose.onNodeWithText("No calorie target").assertExists()
         compose.onNodeWithText("Small steps. A clearer picture.").assertDoesNotExist()
         compose.onNodeWithText("Meals").performClick()
@@ -218,7 +254,7 @@ class FlowTest {
         await("Edit portion")
         closeMeal()
         compose.onNodeWithText("Day").performClick()
-        compose.onNodeWithText("200 kcal").assertExists()
+        compose.onNodeWithText("200 cal").assertExists()
     }
     @Test fun eggLabelSupportsFractionalPortionsAndWeightWithoutVolume() {
         compose.onNodeWithText("Meals").performClick()
@@ -228,10 +264,10 @@ class FlowTest {
         compose.onNodeWithText("Serving size (required)").performScrollTo().performTextReplacement("1")
         compose.onNodeWithContentDescription("Serving unit").performScrollTo().performClick(); click("Custom unit")
         compose.onNodeWithText("Serving units (e.g. g, ml, egg, slice)").performScrollTo().performTextReplacement("egg")
-        input("Calories (kcal)", "72"); input("Protein (g)", "6")
+        input("Calories (cal)", "72"); input("Protein (g)", "6")
         input("Carbs (g)", "0.4"); input("Fat (g)", "5")
         input("One label serving equals (unit=quantity)", "g=50")
-        click("Save"); await("Log food"); click("Log food")
+        click("Save"); openLibrary(); await("Log food"); click("Log food")
         compose.onNodeWithText("Portions").assertTextContains("1")
         listOf("1", "5", ".5", "1.5", "1.25").forEach { value ->
             compose.onNodeWithText("Portions").performScrollTo().performTextReplacement(value)
@@ -250,7 +286,7 @@ class FlowTest {
         click("Save"); await("Edit portion")
         closeMeal()
         compose.onNodeWithText("Day").performClick()
-        compose.onNodeWithText("144 kcal").assertExists()
+        compose.onNodeWithText("144 cal").assertExists()
     }
     @Test fun standardUnitsFractionalServingsAndConfirmedFoodDeletion() {
         compose.onNodeWithText("Meals").performClick()
@@ -258,10 +294,10 @@ class FlowTest {
         input("Food title (required)", "Test apple")
         compose.onNodeWithContentDescription("Serving unit").performScrollTo().performClick(); click("medium")
         compose.onNodeWithText("Serving size (required)").performScrollTo().performTextReplacement("1")
-        input("Calories (kcal)", "100"); input("Protein (g)", "0"); input("Carbs (g)", "25"); input("Fat (g)", "0")
+        input("Calories (cal)", "100"); input("Protein (g)", "0"); input("Carbs (g)", "25"); input("Fat (g)", "0")
         input("Equivalent quantity for the serving above", "180")
         click("Add equivalent")
-        click("Save"); await("Log food"); click("Log food")
+        click("Save"); openLibrary(); await("Log food"); click("Log food")
         click("medium"); click("Serving")
         compose.onNodeWithText("Quantity").performScrollTo().performTextReplacement("0.75")
         click("Serving"); click("Grams (g)")
@@ -270,6 +306,7 @@ class FlowTest {
         compose.onNodeWithText("Quantity").assertTextContains("0.75")
         click("Save")
         openMeal("Breakfast"); await("Test apple • 0.75 serving"); closeMeal()
+        openLibrary()
         click("Delete food")
         compose.onNodeWithText("Delete Test apple?").assertExists()
         click("Cancel")
@@ -281,7 +318,7 @@ class FlowTest {
         compose.onNodeWithText("Test apple • 0.75 serving").assertExists()
         closeMeal()
         compose.onNodeWithText("Day").performClick()
-        compose.onNodeWithText("75 kcal").assertExists()
+        compose.onNodeWithText("75 cal").assertExists()
     }
 
     @Test fun workoutsRequireConfirmationBeforeDeletion() {
@@ -326,9 +363,9 @@ class FlowTest {
     @Test fun weightPersistsAfterActivityRestart() {
         click("Record weight"); input("Weight (kg)", "72.5"); input("Note (optional)", "Morning")
         click("Save")
-        compose.waitUntil(10000) { compose.onAllNodesWithText("Latest recorded: 72.5 kg", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Current: 73 kg").fetchSemanticsNodes().isNotEmpty() }
         scenario.close(); scenario = ActivityScenario.launch(MainActivity::class.java)
-        compose.waitUntil(10000) { compose.onAllNodesWithText("Latest recorded: 72.5 kg", substring = true).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Latest recorded: 72.5 kg", substring = true).assertExists()
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Current: 73 kg").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Current: 73 kg").assertExists()
     }
 }

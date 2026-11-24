@@ -116,7 +116,7 @@ data class DeleteRequest(val name: String, val message: String, val undoable: Bo
     Editor("Choose date", dismiss, { onSelect(LocalDate.parse(text)) }) { Field("Date (YYYY-MM-DD)", text, { text = it }); Text("Dates use the local calendar, independent of time zone.") }
 }
 @Composable fun NutritionText(n: Nutrition) {
-    Text("${n.calories.pretty()} kcal • P ${n.protein.pretty()} g • C ${n.carbs.pretty()} g • F ${n.fat.pretty()} g", style = MaterialTheme.typography.bodyMedium)
+    Text("${n.calories.pretty()} cal • P ${n.protein.pretty()} g • C ${n.carbs.pretty()} g • F ${n.fat.pretty()} g", style = MaterialTheme.typography.bodyMedium)
 }
 @Composable fun ActionRow(content: @Composable FlowRowScope.() -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)

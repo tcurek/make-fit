@@ -60,7 +60,7 @@ import java.time.LocalDate
         }
         if (customUnit) Field("Serving units (e.g. g, ml, egg, slice)", unit, { unit = it })
         Text("Nutrition below is for $basis ${unit.ifBlank { "units" }}. Log any fraction, such as 0.75 serving.")
-        Field("Calories (kcal)", calories, { calories = it }); Field("Protein (g)", protein, { protein = it }); Field("Carbs (g)", carbs, { carbs = it }); Field("Fat (g)", fat, { fat = it })
+        Field("Calories (cal)", calories, { calories = it }); Field("Protein (g)", protein, { protein = it }); Field("Carbs (g)", carbs, { carbs = it }); Field("Fat (g)", fat, { fat = it })
         Text("Food-specific equivalents (optional)")
         Text("Add equivalents to switch between weight, volume or fruit and vegetable sizes. For example, 1 medium apple = 180 g. Sizes are specific to each food; they are never estimated.")
         UnitChoices("Equivalent unit", standardUnits.filter { it != unit }, equivalentUnit) { equivalentUnit = it }
@@ -115,17 +115,14 @@ import java.time.LocalDate
         if (entry != null) Text("Uses nutrition saved with this historical entry.")
     }
 }
-@Composable fun MealsScreen(state: Backup, date: LocalDate, repo: Repository, notify: (suspend () -> Unit) -> Unit, remove: (MealEntry) -> Unit) {
-    var query by rememberSaveable { mutableStateOf("") }
+@Composable fun MealsScreen(state: Backup, date: LocalDate, repo: Repository, notify: (suspend () -> Unit) -> Unit, remove: (MealEntry) -> Unit, openLibrary: () -> Unit) {
     var deletion by remember { mutableStateOf<DeleteRequest?>(null) }
     var addingMeal by rememberSaveable(date) { mutableStateOf<String?>(null) }
     var viewingMeal by rememberSaveable(date) { mutableStateOf<String?>(null) }
     var logMeal by remember { mutableStateOf("Breakfast") }
     var create by remember { mutableStateOf(false) }
     var createMeal by remember { mutableStateOf(false) }
-    var editMeal by remember { mutableStateOf<SavedMeal?>(null) }
     var logSavedMeal by remember { mutableStateOf<SavedMeal?>(null) }
-    var edit by remember { mutableStateOf<Food?>(null) }
     var log by remember { mutableStateOf<Food?>(null) }
     var portion by remember { mutableStateOf<MealEntry?>(null) }
     var copy by remember { mutableStateOf(false) }
@@ -146,6 +143,13 @@ import java.time.LocalDate
             Text("Meal")
         }
     }
+    OutlinedButton(onClick = openLibrary, modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Outlined.MenuBook, contentDescription = null)
+        Spacer(Modifier.width(8.dp))
+        Text("Food & meal library")
+        Spacer(Modifier.weight(1f))
+        Icon(Icons.Outlined.ChevronRight, contentDescription = null)
+    }
     Section("Daily meals") {
         NutritionText(entries.totals())
         if (entries.isEmpty()) Text("A fresh start. Add your first food below.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -158,7 +162,10 @@ import java.time.LocalDate
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(meal, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            MealTimeIcon(meal)
+                            Text(meal, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                        }
                         Text(mealEntryCount(items), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     FilledTonalButton(onClick = { addingMeal = meal }, modifier = Modifier.semantics { contentDescription = "Add food to $meal" }) {
@@ -173,44 +180,6 @@ import java.time.LocalDate
                     Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 }
             }
-        }
-    }
-    Section("Food & meal library") {
-        Field("Search food, meal, brand or tag", query, { query = it })
-        state.savedMeals.filter { it.matches(query) }.forEach { saved ->
-            Text("${saved.name} · Meal", style = MaterialTheme.typography.titleSmall)
-            NutritionText(saved.nutrition())
-            MealFoodBreakdown(saved.foods)
-            ActionRow {
-                Button(onClick = { logMeal = "Breakfast"; logSavedMeal = saved }) { Text("Log meal") }
-                TextButton(onClick = { editMeal = saved }) { Text("Edit meal") }
-                TextButton(onClick = {
-                    deletion = DeleteRequest(saved.name, "Delete this saved meal? Previously logged meals will be kept.") { repo.dao.deleteSavedMeal(saved.id) }
-                }) { Text("Delete meal") }
-            }
-        }
-        val recent = state.entries.asReversed().map { it.foodId }.distinct().take(8)
-        val foods = state.foods.filter { !it.archived && (it.matches(query) || it.brand.contains(query, true) || it.description.contains(query, true)) }
-            .sortedBy { if (query.isBlank() && it.id in recent) recent.indexOf(it.id) else Int.MAX_VALUE }
-        if (foods.isEmpty()) Text("No matching foods. Your library starts empty.")
-        foods.forEach { f ->
-            Text(f.name + if (f.brand.isBlank()) "" else " · ${f.brand}", style = MaterialTheme.typography.titleSmall)
-            if (f.description.isNotBlank()) Text(f.description)
-            Text("Per ${f.basisQuantity.pretty()} ${f.basisUnit}" + if (f.id in recent) " · Recent" else "")
-            NutritionText(f.nutrition)
-            ActionRow {
-                Button(onClick = { logMeal = "Breakfast"; log = f }) { Text("Log food") }
-                TextButton(onClick = { edit = f }) { Text("Edit food") }
-                TextButton(onClick = {
-                    deletion = DeleteRequest(f.name, "Delete this food from your library? Previously logged entries and saved meals will be kept.") { repo.dao.deleteFood(f.id) }
-                }) { Text("Delete food") }
-            }
-        }
-        state.foods.filter { it.archived && it.name.contains(query, true) }.forEach { f ->
-            Text(f.name)
-            TextButton(onClick = {
-                deletion = DeleteRequest(f.name, "Delete this food from your library? Previously logged entries and saved meals will be kept.") { repo.dao.deleteFood(f.id) }
-            }) { Text("Delete food") }
         }
     }
     viewingMeal?.let { meal ->
@@ -229,9 +198,9 @@ import java.time.LocalDate
             addingMeal = null; logMeal = meal; log = food
         }, { saved -> addingMeal = null; logMeal = meal; logSavedMeal = saved })
     }
-    if (createMeal || editMeal != null) SavedMealEditor(editMeal, state.foods, { createMeal = false; editMeal = null }, { repo.dao.savedMeal(it) })
+    if (createMeal) SavedMealEditor(null, state.foods, { createMeal = false }, { repo.dao.savedMeal(it) })
     logSavedMeal?.let { saved -> SavedMealPortionEditor(saved, date, logMeal, { logSavedMeal = null }, { repo.saveEntry(it) }) }
-    if (create || edit != null) FoodEditor(edit, { create = false; edit = null }, { repo.dao.food(it) })
+    if (create) FoodEditor(null, { create = false }, { repo.dao.food(it) })
     log?.let { f -> PortionEditor(f, null, date, { log = null }, { repo.saveEntry(it) }, initialMeal = logMeal) }
     portion?.let { e -> PortionEditor(null, e, date, { portion = null }, { repo.saveEntry(it) }) }
     if (copy) Editor("Copy meals (adds entries)", { copy = false }, {

@@ -79,7 +79,7 @@ fun FoodPickerPane(state: Backup, meal: String, date: LocalDate, dismiss: () -> 
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(saved.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                Text("Meal · ${saved.foods.size} foods · ${saved.nutrition().calories.pretty()} kcal")
+                                Text("Meal · ${saved.foods.size} foods · ${saved.nutrition().calories.pretty()} cal")
                                 Text(saved.foods.joinToString(" · ") { "${it.food.name} ${it.quantity.pretty()} ${it.unit}" }, style = MaterialTheme.typography.bodySmall)
                             }
                         }
@@ -94,7 +94,7 @@ fun FoodPickerPane(state: Backup, meal: String, date: LocalDate, dismiss: () -> 
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(food.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                     if (food.brand.isNotBlank()) Text(food.brand, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("${food.nutrition.calories.pretty()} kcal · ${food.basisQuantity.pretty()} ${food.basisUnit}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("${food.nutrition.calories.pretty()} cal · ${food.basisQuantity.pretty()} ${food.basisUnit}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     if (food.tags.isNotEmpty()) Text(food.tags.joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                                 }
                                 Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.primary)

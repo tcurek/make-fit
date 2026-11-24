@@ -83,18 +83,17 @@ private fun CalendarDateDialog(date: LocalDate, onDismiss: () -> Unit, onSelect:
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            TextButton(enabled = picker.selectedDateMillis != null, onClick = {
-                picker.selectedDateMillis?.let { onSelect(pickerDate(it)) }
-            }) { Text("OK") }
-        },
-        dismissButton = {
-            Row {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = {
                     val now = LocalDate.now().pickerMillis()
                     picker.selectedDateMillis = now
                     picker.displayedMonthMillis = now
                 }) { Text("Today") }
+                Spacer(Modifier.weight(1f))
                 TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(enabled = picker.selectedDateMillis != null, onClick = {
+                    picker.selectedDateMillis?.let { onSelect(pickerDate(it)) }
+                }) { Text("OK") }
             }
         }
     ) {

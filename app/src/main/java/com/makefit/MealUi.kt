@@ -5,6 +5,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.LocalCafe
+import androidx.compose.material.icons.outlined.LunchDining
+import androidx.compose.material.icons.outlined.DinnerDining
+import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -17,6 +27,43 @@ import androidx.compose.ui.unit.dp
 import kotlinx.serialization.encodeToString
 import java.time.LocalDate
 
+private val SnackAppleIcon = ImageVector.Builder(
+    name = "SnackApple", defaultWidth = 24.dp, defaultHeight = 24.dp,
+    viewportWidth = 24f, viewportHeight = 24f
+).apply {
+    path(
+        stroke = SolidColor(Color.Black), strokeLineWidth = 2f,
+        strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round
+    ) {
+        moveTo(12f, 8f)
+        curveTo(8f, 4f, 3f, 7f, 3f, 12f)
+        curveTo(3f, 17f, 6f, 22f, 9f, 21f)
+        curveTo(11f, 20f, 13f, 20f, 15f, 21f)
+        curveTo(18f, 22f, 21f, 17f, 21f, 12f)
+        curveTo(21f, 7f, 16f, 4f, 12f, 8f)
+        close()
+        moveTo(12f, 8f)
+        curveTo(11f, 5f, 12f, 3f, 14f, 2f)
+        moveTo(14f, 5f)
+        curveTo(17f, 5f, 18f, 3f, 18f, 2f)
+        curveTo(15f, 2f, 14f, 3f, 14f, 5f)
+        close()
+    }
+}.build()
+
+internal fun mealTimeIcon(meal: String): ImageVector = when (meal) {
+    "Breakfast" -> Icons.Outlined.LocalCafe
+    "Lunch" -> Icons.Outlined.LunchDining
+    "Dinner" -> Icons.Outlined.DinnerDining
+    "Snack" -> SnackAppleIcon
+    else -> Icons.Outlined.Restaurant
+}
+
+@Composable
+fun MealTimeIcon(meal: String) {
+    Icon(mealTimeIcon(meal), contentDescription = null, modifier = Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+}
+
 @Composable
 fun MealDetailsPane(
     meal: String, date: LocalDate, entries: List<MealEntry>, dismiss: () -> Unit,
@@ -28,7 +75,10 @@ fun MealDetailsPane(
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = dismiss) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Close meal details") }
                     Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                        Text(meal, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            MealTimeIcon(meal)
+                            Text(meal, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        }
                         Text(date.toString(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     FilledTonalButton(onClick = add) { Text("Add food") }

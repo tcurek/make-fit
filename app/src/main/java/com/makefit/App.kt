@@ -72,7 +72,7 @@ import java.time.LocalDate
             bottomBar = {
                 NavigationBar {
                     val tabs = listOf("Day" to Icons.Outlined.Today, "Dashboard" to Icons.Outlined.Dashboard, "Meals" to Icons.Outlined.Restaurant, "Workouts" to Icons.Outlined.FitnessCenter, "Profile" to Icons.Outlined.Person)
-                    tabs.forEach { (name, icon) -> NavigationBarItem(selected = current == name, onClick = { navigate(name) }, icon = { Icon(icon, contentDescription = null) }, label = { Text(name) }) }
+                    tabs.forEach { (name, icon) -> NavigationBarItem(selected = current == name || (name == "Meals" && current == "FoodLibrary"), onClick = { navigate(name) }, icon = { Icon(icon, contentDescription = null) }, label = { Text(name) }) }
                 }
             }
         ) { padding ->
@@ -89,8 +89,9 @@ import java.time.LocalDate
                                 val result = snackbar.showSnackbar("Removed ${meal.foodName}", actionLabel = "Undo", duration = SnackbarDuration.Long)
                                 if (result == SnackbarResult.ActionPerformed) vm.repository.saveEntry(meal)
                             }
-                        })
+                        }, openLibrary = { nav.navigate("FoodLibrary") { launchSingleTop = true } })
                     } }
+                    composable("FoodLibrary") { FoodLibraryScreen(data, date, vm.repository, back = { nav.popBackStack() }) }
                     composable("Workouts") { ScreenColumn { WorkoutsScreen(data, date, vm.repository, notify) } }
                     composable("Profile") { ScreenColumn {
                         ProfileScreen(data, date, vm.repository, { weightEditor = true }, { export.launch("make-fit-${LocalDate.now()}.json") }, { restore.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, notify)
