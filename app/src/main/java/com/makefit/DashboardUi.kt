@@ -73,7 +73,7 @@ import java.time.temporal.TemporalAdjusters
                         Text(label, style = MaterialTheme.typography.labelLarge)
                     }
                     Text("${percentages[index]}%", style = MaterialTheme.typography.titleLarge)
-                    Text("${grams[index].pretty()} g", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${"%.2f".format(grams[index])} g", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -256,7 +256,7 @@ import java.time.temporal.TemporalAdjusters
         DateField("Record date", date, onDateSelect)
         Button(onClick = onWeight) { Text("Record or edit weight for $date") }
         state.weights.sortedByDescending { it.date }.forEach { w ->
-            Text("${w.date} · ${state.profile.weightUnit.fromKg(w.kg).pretty()} ${state.profile.weightUnit.symbol}" + if (w.note.isBlank()) "" else " · ${w.note}")
+            Text("${w.date} · ${state.profile.weightUnit.fromKg(w.kg).roundToInt()} ${state.profile.weightUnit.symbol}" + if (w.note.isBlank()) "" else " · ${w.note}")
             if (w.date == date.toString()) TextButton(onClick = { notify { repo.dao.deleteWeight(w.date) } }) { Text("Delete weight for ${w.date}") }
         }
         Text("Choose a date above to edit or delete its record.")
