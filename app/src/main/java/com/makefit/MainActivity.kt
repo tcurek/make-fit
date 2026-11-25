@@ -16,10 +16,26 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 
 class MainActivity : ComponentActivity() {
+    private val reminderDestination = androidx.compose.runtime.mutableStateOf<String?>(null)
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        reminderDestination.value = intent.getStringExtra("reminderDestination")
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Reminders.reconcile(this)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { MakeFitApp() }
+        reminderDestination.value = intent.getStringExtra("reminderDestination")
+        setContent {
+            MakeFitApp(reminderDestination = reminderDestination.value, onReminderOpened = { reminderDestination.value = null })
+        }
     }
 }
 class FitViewModel(application: Application) : AndroidViewModel(application) {
@@ -29,6 +45,12 @@ class FitViewModel(application: Application) : AndroidViewModel(application) {
         val text = backupJson.encodeToString(repository.snapshot())
         val resolver = getApplication<Application>().contentResolver
         requireNotNull(resolver.openOutputStream(uri, "wt")) { "Cannot open the backup destination." }.bufferedWriter().use { it.write(text) }
+    }
+    suspend fun exportCsv(uri: Uri, request: CsvExportRequest) = withContext(Dispatchers.IO) {
+        val snapshot = repository.snapshot()
+        val resolver = getApplication<Application>().contentResolver
+        requireNotNull(resolver.openOutputStream(uri, "wt")) { "Cannot open the CSV destination." }
+            .bufferedWriter(Charsets.UTF_8).use { snapshot.writeCsv(request, it) }
     }
     suspend fun readBackup(uri: Uri): Backup = withContext(Dispatchers.IO) {
         val resolver = getApplication<Application>().contentResolver

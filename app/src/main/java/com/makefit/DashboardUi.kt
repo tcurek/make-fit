@@ -241,7 +241,7 @@ import java.time.temporal.TemporalAdjusters
         NumberField("Workout sessions per week", sessions, { sessions = it }, integer = true)
     }
 }
-@Composable fun ProfileScreen(state: Backup, date: LocalDate, repo: Repository, onWeight: () -> Unit, export: () -> Unit, restore: () -> Unit, notify: (suspend () -> Unit) -> Unit, onDateSelect: (LocalDate) -> Unit) {
+@Composable fun ProfileScreen(state: Backup, date: LocalDate, repo: Repository, onWeight: () -> Unit, export: () -> Unit, restore: () -> Unit, notify: (suspend () -> Unit) -> Unit, onDateSelect: (LocalDate) -> Unit, exportCsv: (CsvExportRequest) -> Unit = {}) {
     var edit by remember { mutableStateOf(false) }
     PageHeader("Your profile", "Your preferences, goals and personal data.")
     Section("Personal goals") {
@@ -251,6 +251,7 @@ import java.time.temporal.TemporalAdjusters
         state.profile.weightTarget?.let { Text("Target weight: ${state.profile.weightUnit.fromKg(it).wholeTarget()} ${state.profile.weightUnit.symbol}") }
         Text("${weeklyCount(state.sessions, date)} completed sessions in the selected week" + (state.profile.weeklySessions?.let { " / $it target" } ?: ""))
     }
+    NotificationSettingsSection()
     Section("Weight records") {
         DateField("Record date", date, onDateSelect)
         Button(onClick = onWeight) { Text("Record or edit weight for $date") }
@@ -260,6 +261,7 @@ import java.time.temporal.TemporalAdjusters
         }
         Text("Choose a date above to edit or delete its record.")
     }
+    CsvExportSection(onExport = exportCsv)
     Section("Your data stays with you") {
         Text("Stored only on this device. No analytics, network access, or automatic cloud backup. Uninstalling removes your data.")
         Button(onClick = export) { Text("Export backup") }

@@ -28,7 +28,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
-@Composable fun MakeFitApp(vm: FitViewModel = viewModel()) {
+@Composable fun MakeFitApp(vm: FitViewModel = viewModel(), reminderDestination: String? = null, onReminderOpened: () -> Unit = {}) {
     val dark = isSystemInDarkTheme()
     val colors = if (dark) darkColorScheme(
         primary = Color(0xFF80D5C6), onPrimary = Color(0xFF00382F), primaryContainer = Color(0xFF164E44), onPrimaryContainer = Color(0xFFB8F2E4),
@@ -57,6 +57,12 @@ import java.time.LocalDate
         val nav = rememberNavController()
         val entry by nav.currentBackStackEntryAsState()
         val current = entry?.destination?.route ?: "Day"
+        LaunchedEffect(reminderDestination, data != null) {
+            if (data != null && reminderDestination in listOf("Profile", "Meals")) {
+                nav.navigate(requireNotNull(reminderDestination)) { launchSingleTop = true }
+                onReminderOpened()
+            }
+        }
         var dateText by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
         val date = LocalDate.parse(dateText)
         var weightEditor by rememberSaveable { mutableStateOf(false) }
@@ -74,6 +80,15 @@ import java.time.LocalDate
         }
         val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
             if (uri != null) notify { vm.export(uri); snackbar.showSnackbar("Backup exported. Keep this file safe.") }
+        }
+        var csvData by rememberSaveable { mutableStateOf(CsvData.Weight) }
+        var csvRange by rememberSaveable { mutableStateOf(CsvRange.ThirtyDays) }
+        var csvEnd by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
+        val exportCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+            if (uri != null) {
+                val request = CsvExportRequest(csvData, csvRange, LocalDate.parse(csvEnd))
+                notify { vm.exportCsv(uri, request); snackbar.showSnackbar("${request.data.label} CSV exported.") }
+            }
         }
         val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) notify { pendingRestore = vm.readBackup(uri); restoreError = null }
@@ -112,7 +127,12 @@ import java.time.LocalDate
                     } }
                     composable("ExerciseLibrary") { ExerciseLibraryScreen(data, vm.repository, back = { nav.popBackStack() }) }
                     composable("Profile") { ScreenColumn {
-                        ProfileScreen(data, date, vm.repository, { weightEditor = true }, { export.launch("make-fit-${LocalDate.now()}.json") }, { restore.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, notify, onDateSelect = { dateText = it.toString() })
+                        ProfileScreen(data, date, vm.repository, { weightEditor = true }, { export.launch("make-fit-${LocalDate.now()}.json") }, { restore.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, notify, onDateSelect = { dateText = it.toString() }, exportCsv = { request ->
+                            csvData = request.data
+                            csvRange = request.range
+                            csvEnd = request.end.toString()
+                            exportCsv.launch(request.filename)
+                        })
                     } }
                 }
             }
