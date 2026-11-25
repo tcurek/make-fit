@@ -10,10 +10,19 @@ The delivered debug APK is **[`artifacts/make-fit-debug.apk`](artifacts/make-fit
 - Or enable USB debugging and run `adb install -r artifacts/make-fit-debug.apk`.
 - Launch **Make Fit**. It starts empty: create foods and exercises, log entries, and optionally set your own targets in Profile.
 - On New/Edit food, tap the camera square to choose photos or take a picture (up to five). Photos are saved on-device and included in JSON backups.
+- On Day → Steps, tap **Enable step tracking** and allow Physical activity. Carry your phone: the selected day shows its saved step total, and Dashboard → Daily steps graphs the selected 7/30/90-day range. Tracking is optional and can be paused from Day.
 - The day strip shows the last seven days with today on the right. Tap a day or use the calendar to browse history.
 - Choose kg or lb when recording weight, or set Kilograms/Pounds in Profile → Edit profile and targets. The preference applies to weight records, targets, and charts; switching units preserves existing measurements.
 
 This is a development-signed build, not a Play Store release. Export a backup before uninstalling or changing signing keys. Uninstalling deletes the app's database.
+
+## Step tracking
+
+- Uses the phone’s low-power step counter, not GPS or a fitness account. Devices without this sensor show an unavailable message; the rest of the app still works.
+- Background counting runs as a health foreground service with an ongoing notification. Notification permission is requested on Android 13+, but denying it does not prevent tracking (Android still shows the service in its active-apps controls).
+- Counts start from the first sensor baseline after enabling. Previously taken steps, steps while paused, and steps before the reboot baseline cannot be reconstructed. Reboots preserve saved daily totals; tracking attempts to resume after boot or an app update. After force-stopping the app, reopen it to resume. Phone power-management restrictions can interrupt tracking.
+- Measurements use the phone’s local date at the sensor event time. Counter updates can be delayed/batched by the device, so steps around midnight or during interruptions can be approximate.
+- Daily totals and the device-local counter checkpoint are persisted atomically. Totals are included in JSON backups; permissions, tracking opt-in, and sensor checkpoints are not restored from backups. Missing history days remain gaps, distinct from recorded zero-step days. Steps are not converted into exercise calories.
 
 ## Build
 
@@ -67,7 +76,7 @@ Rebuild and repeat the same `adb -d install -r ...` command, or open the new APK
 
 - The application ID stays `com.makefit` and the APK uses the **same signing key**.
 - You do not uninstall the app or clear its storage.
-- Database changes include tested, non-destructive Room migrations. The current app registers migrations **1 → 2 → 3 → 4**; future schema changes must extend that chain.
+- Database changes include tested, non-destructive Room migrations. The current app registers migrations **1 → 2 → 3 → 4 → 5 → 6**; future schema changes must extend that chain.
 - The APK's `versionCode` is not lower than the installed version. Increment `versionCode` and update `versionName` in `app/build.gradle.kts` for each release.
 
 Export a backup from **Profile → Export backup** before important updates, and keep it outside the app's private storage. Back up `~/.android/debug.keystore` securely if using debug builds long-term: losing it or building on another computer with a different key prevents in-place updates. The delivered artifact may have been signed with a different debug key than your local build.

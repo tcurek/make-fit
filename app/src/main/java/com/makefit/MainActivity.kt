@@ -8,7 +8,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.room.Room
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +26,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         Reminders.reconcile(this)
+        StepTracking.resume(this)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,7 +39,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 class FitViewModel(application: Application) : AndroidViewModel(application) {
-    val repository = Repository(Room.databaseBuilder(application, FitDatabase::class.java, "make-fit.db").addMigrations(FitDatabase.MIGRATION_1_2, FitDatabase.MIGRATION_2_3, FitDatabase.MIGRATION_3_4, FitDatabase.MIGRATION_4_5).build())
+    val repository = Repository(FitDatabase.get(application))
     val state = repository.state.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
     suspend fun export(uri: Uri) = withContext(Dispatchers.IO) {
         val text = backupJson.encodeToString(repository.snapshot())
@@ -67,5 +67,4 @@ class FitViewModel(application: Application) : AndroidViewModel(application) {
         }
         decodeBackup(bytes.toString(Charsets.UTF_8))
     }
-    override fun onCleared() { repository.db.close() }
 }

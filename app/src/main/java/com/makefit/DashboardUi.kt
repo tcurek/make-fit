@@ -146,6 +146,7 @@ import java.time.temporal.TemporalAdjusters
     }
     CalorieSummary(total.calories, profile.calories, onClick = onNutrition)
     MacroSummary(total, onClick = onNutrition)
+    DailyStepsCard(state.steps, date)
     Section("Movement") {
         val sessions = state.sessions.filter { it.date == date.toString() }
         Text("${sessions.flatMap { it.items }.count { it.completed }} exercises completed today")
@@ -185,6 +186,8 @@ import java.time.temporal.TemporalAdjusters
     HistoryRangePicker(date, days, { days = it })
     val dates = historyDates(date, days)
     val totals = dates.map { d -> d.toString() to state.entries.filter { it.date == d.toString() }.totals() }
+    HistoryChart("Daily steps", stepHistory(state.steps, date, days), "steps", bars = true)
+    Text("Phone steps recorded while tracking was enabled. Missing days are not recorded, not zero.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     HistoryChart("Calories", totals.map { it.first to it.second.calories }, "cal", bars = true)
     HistoryChart("Protein", totals.map { it.first to it.second.protein }, "g", bars = true)
     HistoryChart("Carbs", totals.map { it.first to it.second.carbs }, "g", bars = true)

@@ -1,5 +1,14 @@
 # Verification
 
+## Daily step tracking
+- Added opt-in phone step-counter tracking with activity/notification permission requests, a health foreground service, pause/resume controls, boot/update recovery, and an unsupported-sensor fallback.
+- Daily totals and sensor checkpoints are stored atomically in Room; schema 5→6 preserves existing data. JSON backups include daily totals but not device sensor checkpoints or tracking permissions/settings.
+- Day displays the selected date’s total. Dashboard includes a zero-baseline Daily steps bar chart using the existing 7/30/90-day range and accessible data list; missing days remain gaps.
+- Passed all 63 JVM tests and all 68 connected Android tests on the Pixel 7 Android 17 emulator. Four step UI tests also passed at font scale 1.5 with dark mode enabled.
+- Added tests for initial baselines, counter deltas, reboots/resets, day rollover, persisted checkpoints, restore/reset behavior, backup compatibility/validation, schema 1→6 and 5→6 migrations, selected-date totals, and accessible graph data. Stabilized an existing meal-flow test by waiting for its asynchronous ingredient dialog before editing it.
+- `assembleDebug`, `assembleDebugAndroidTest`, and `lintDebug` passed; lint reports no errors. Refreshed `artifacts/make-fit-debug.apk` and its SHA-256 checksum.
+- The emulator has no step-counter sensor: real walking, foreground/background sensor delivery, power restrictions, and reboot recovery still need physical-device testing. Batched sensor readings can make midnight attribution approximate. No new visual, spoken TalkBack, or landscape review was performed.
+
 ## Workout library and daily overview
 - Workouts now focuses on daily sessions and routines, with links to the exercise library and quick exercise creation. Previous-session repetition opens an on-demand picker instead of a permanent history list.
 - Exercise library matches the food library structure: fixed search/create controls, a keyed lazy list of cards, empty/search states, editing, confirmed deletion, and back navigation with Workouts selected.

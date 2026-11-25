@@ -30,7 +30,7 @@ class StorageTest {
                 old.execSQL("""INSERT INTO foods (id, name, brand, basisUnit, basisQuantity, nutrition, servings, archived)
                     VALUES ('egg', 'Egg', '', 'egg', 1, '{"calories":72,"protein":6,"carbs":0.4,"fat":5}', '[]', 0)""")
             }
-            migration.runMigrationsAndValidate(name, 5, true, FitDatabase.MIGRATION_1_2, FitDatabase.MIGRATION_2_3, FitDatabase.MIGRATION_3_4, FitDatabase.MIGRATION_4_5).use { migrated ->
+            migration.runMigrationsAndValidate(name, 6, true, FitDatabase.MIGRATION_1_2, FitDatabase.MIGRATION_2_3, FitDatabase.MIGRATION_3_4, FitDatabase.MIGRATION_4_5, FitDatabase.MIGRATION_5_6).use { migrated ->
                 migrated.query("SELECT name, description, basisQuantity, tags, photos FROM foods WHERE id = 'egg'").use {
                     assertTrue(it.moveToFirst()); assertEquals("Egg", it.getString(0))
                     assertEquals("", it.getString(1)); assertEquals(1.0, it.getDouble(2), 0.0)
@@ -38,6 +38,39 @@ class StorageTest {
                 }
             }
         } finally { context.deleteDatabase(name) }
+    }
+    @Test fun stepMigrationPreservesExistingWeights() {
+        val name = "steps-migration-test"
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        context.deleteDatabase(name)
+        try {
+            migration.createDatabase(name, 5).use { old ->
+                old.execSQL("INSERT INTO weights (date, kg, note) VALUES ('2026-01-01', 75, 'Keep me')")
+            }
+            migration.runMigrationsAndValidate(name, 6, true, FitDatabase.MIGRATION_5_6).use { migrated ->
+                migrated.query("SELECT kg, note FROM weights").use {
+                    assertTrue(it.moveToFirst()); assertEquals(75.0, it.getDouble(0), 0.0); assertEquals("Keep me", it.getString(1))
+                }
+                migrated.query("SELECT * FROM daily_steps").use { assertEquals(0, it.count) }
+            }
+        } finally { context.deleteDatabase(name) }
+    }
+    @Test fun dailyStepsPersistAcrossDaysRestartsAndReboots() = runTest {
+        repo.recordSteps(1000, 1, "2026-01-01")
+        repo.recordSteps(1120, 1, "2026-01-01")
+        Repository(db).recordSteps(1140, 1, "2026-01-02")
+        repo.recordSteps(10, 2, "2026-01-02")
+        repo.recordSteps(25, 2, "2026-01-02")
+        assertEquals(listOf(DailySteps("2026-01-01", 120), DailySteps("2026-01-02", 35)), repo.snapshot().steps.sortedBy { it.date })
+        val snapshot = repo.snapshot()
+        repo.restore(snapshot)
+        assertNull(repo.dao.checkpoint())
+        repo.recordSteps(40, 2, "2026-01-02")
+        repo.recordSteps(45, 2, "2026-01-02")
+        assertEquals(40L, repo.dao.dailySteps("2026-01-02")!!.count)
+        repo.restore(Backup())
+        assertTrue(repo.snapshot().steps.isEmpty())
+        assertNull(repo.dao.checkpoint())
     }
     @Test fun savedMealsAndIngredientSnapshotsPersistThroughRestoreCopyAndDeletion() = runTest {
         val date = LocalDate.of(2026, 1, 1)

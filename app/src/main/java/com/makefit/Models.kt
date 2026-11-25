@@ -236,7 +236,8 @@ data class Profile(@PrimaryKey val id: Int = 1, val name: String = "", val weigh
     val version: Int = 1, val foods: List<Food> = emptyList(), val entries: List<MealEntry> = emptyList(),
     val exercises: List<Exercise> = emptyList(), val routines: List<Routine> = emptyList(),
     val sessions: List<Session> = emptyList(), val weights: List<Weight> = emptyList(), val profile: Profile = Profile(),
-    val savedMeals: List<SavedMeal> = emptyList()
+    val savedMeals: List<SavedMeal> = emptyList(),
+    val steps: List<DailySteps> = emptyList()
 ) {
     fun validate() {
         require(version == 1) { "Unsupported backup version: $version." }
@@ -261,9 +262,10 @@ data class Profile(@PrimaryKey val id: Int = 1, val name: String = "", val weigh
         routines.forEach { requireName(it.name); require(it.items.isNotEmpty()); ids(it.items.map { i -> i.id }); it.items.forEach { i -> i.validate(); require(!i.completed) { "Routine templates cannot be completed." } } }
         sessions.forEach { LocalDate.parse(it.date); requireName(it.name); ids(it.items.map { i -> i.id }); it.items.forEach { i -> i.validate() } }
         weights.forEach { LocalDate.parse(it.date); require(it.kg.isFinite() && it.kg > 0) { "Weight must be positive." } }
+        ids(steps.map { it.date }); steps.forEach { LocalDate.parse(it.date); require(it.count >= 0) { "Steps must be nonnegative." } }
         profile.validate()
     }
-    fun summary() = "${foods.size} foods, ${savedMeals.size} saved meals, ${entries.size} meal entries, ${exercises.size} exercises, ${routines.size} routines, ${sessions.size} sessions, ${weights.size} weights and profile targets."
+    fun summary() = "${foods.size} foods, ${savedMeals.size} saved meals, ${entries.size} meal entries, ${exercises.size} exercises, ${routines.size} routines, ${sessions.size} sessions, ${weights.size} weights, ${steps.size} daily step totals and profile targets."
 }
 fun decodeBackup(text: String): Backup {
     val root = backupJson.parseToJsonElement(text)

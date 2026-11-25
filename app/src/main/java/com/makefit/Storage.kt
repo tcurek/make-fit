@@ -19,6 +19,14 @@ class Converters {
 }
 @Dao
 interface FitDao {
+    @Query("SELECT * FROM daily_steps ORDER BY date") fun steps(): Flow<List<DailySteps>>
+    @Query("SELECT * FROM daily_steps") suspend fun allSteps(): List<DailySteps>
+    @Query("SELECT * FROM daily_steps WHERE date = :date") suspend fun dailySteps(date: String): DailySteps?
+    @Upsert suspend fun steps(value: DailySteps)
+    @Query("DELETE FROM daily_steps") suspend fun clearSteps()
+    @Query("SELECT * FROM step_checkpoint WHERE id = 1") suspend fun checkpoint(): StepCheckpoint?
+    @Upsert suspend fun checkpoint(value: StepCheckpoint)
+    @Query("DELETE FROM step_checkpoint") suspend fun clearCheckpoint()
     @Query("SELECT * FROM saved_meals ORDER BY name") fun savedMeals(): Flow<List<SavedMeal>>
     @Query("SELECT * FROM saved_meals") suspend fun allSavedMeals(): List<SavedMeal>
     @Upsert suspend fun savedMeal(value: SavedMeal)
@@ -59,11 +67,23 @@ interface FitDao {
     @Query("SELECT * FROM weights") suspend fun allWeights(): List<Weight>
     @Query("SELECT * FROM profile WHERE id = 1") suspend fun currentProfile(): Profile?
 }
-@Database(entities = [Food::class, MealEntry::class, Exercise::class, Routine::class, Session::class, Weight::class, Profile::class, SavedMeal::class], version = 5, exportSchema = true)
+@Database(entities = [Food::class, MealEntry::class, Exercise::class, Routine::class, Session::class, Weight::class, Profile::class, SavedMeal::class, DailySteps::class, StepCheckpoint::class], version = 6, exportSchema = true)
 @TypeConverters(Converters::class)
 abstract class FitDatabase : RoomDatabase() {
     abstract fun dao(): FitDao
     companion object {
+        @Volatile private var instance: FitDatabase? = null
+        fun get(context: android.content.Context): FitDatabase = instance ?: synchronized(this) {
+            instance ?: Room.databaseBuilder(context.applicationContext, FitDatabase::class.java, "make-fit.db")
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .build().also { instance = it }
+        }
+        val MIGRATION_5_6 = object : androidx.room.migration.Migration(5, 6) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS daily_steps (date TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY(date))")
+                db.execSQL("CREATE TABLE IF NOT EXISTS step_checkpoint (id INTEGER NOT NULL, counter INTEGER NOT NULL, boot INTEGER NOT NULL, PRIMARY KEY(id))")
+            }
+        }
         val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("CREATE TABLE IF NOT EXISTS saved_meals (id TEXT NOT NULL, name TEXT NOT NULL, foods TEXT NOT NULL, PRIMARY KEY(id))")
@@ -93,21 +113,30 @@ class Repository(val db: FitDatabase) {
     val dao = db.dao()
     private val foodState = combine(dao.foods(), dao.entries(), dao.savedMeals()) { f, e, m -> Triple(f, e, m) }
     private val trainingState = combine(dao.exercises(), dao.routines(), dao.sessions()) { e, r, s -> Triple(e, r, s) }
-    val state: Flow<Backup> = combine(foodState, trainingState, dao.weights(), dao.profile()) { food, training, weights, profile ->
-        Backup(foods = food.first, entries = food.second, savedMeals = food.third, exercises = training.first, routines = training.second, sessions = training.third, weights = weights, profile = profile ?: Profile())
+    val state: Flow<Backup> = combine(foodState, trainingState, dao.weights(), dao.profile(), dao.steps()) { food, training, weights, profile, steps ->
+        Backup(foods = food.first, entries = food.second, savedMeals = food.third, exercises = training.first, routines = training.second, sessions = training.third, weights = weights, profile = profile ?: Profile(), steps = steps)
     }
     suspend fun snapshot(): Backup = db.withTransaction {
-        Backup(foods = dao.allFoods(), entries = dao.allEntries(), savedMeals = dao.allSavedMeals(), exercises = dao.allExercises(), routines = dao.allRoutines(), sessions = dao.allSessions(), weights = dao.allWeights(), profile = dao.currentProfile() ?: Profile())
+        Backup(foods = dao.allFoods(), entries = dao.allEntries(), savedMeals = dao.allSavedMeals(), exercises = dao.allExercises(), routines = dao.allRoutines(), sessions = dao.allSessions(), weights = dao.allWeights(), profile = dao.currentProfile() ?: Profile(), steps = dao.allSteps())
     }
     suspend fun restore(backup: Backup) {
         backup.validate()
         db.withTransaction {
             dao.clearEntries(); dao.clearFoods(); dao.clearSavedMeals(); dao.clearExercises(); dao.clearRoutines(); dao.clearSessions(); dao.clearWeights(); dao.clearProfile()
+            dao.clearSteps(); dao.clearCheckpoint()
+            backup.steps.forEach { dao.steps(it) }
             backup.savedMeals.forEach { dao.savedMeal(it) }
             backup.foods.forEach { dao.food(it) }; backup.entries.forEach { dao.entry(it) }
             backup.exercises.forEach { dao.exercise(it) }; backup.routines.forEach { dao.routine(it) }
             backup.sessions.forEach { dao.session(it) }; backup.weights.forEach { dao.weight(it) }; dao.profile(backup.profile)
         }
+    }
+    suspend fun recordSteps(counter: Long, boot: Int, date: String) = db.withTransaction {
+        java.time.LocalDate.parse(date)
+        val delta = stepDelta(dao.checkpoint(), counter, boot)
+        val current = dao.dailySteps(date)?.count ?: 0L
+        dao.steps(DailySteps(date, Math.addExact(current, delta)))
+        dao.checkpoint(StepCheckpoint(counter = counter, boot = boot))
     }
     suspend fun saveWeight(weight: Weight, unit: WeightUnit) = db.withTransaction {
         Backup(weights = listOf(weight)).validate()
