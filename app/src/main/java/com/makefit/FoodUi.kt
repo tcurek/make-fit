@@ -43,16 +43,9 @@ import java.time.LocalDate
             tags = tags.split(',').map { it.trim() }.filter { it.isNotBlank() }.distinct(), photos = photos)
         f.validate(); save(f)
     }) {
-        FoodPhotos(photos, { photos = it })
         Field("Food title (required)", name, { name = it }, capitalizeFirst = true)
-        Field("Description (optional)", description, { description = it }, singleLine = false, capitalizeFirst = true)
-        Field("Brand (optional)", brand, { brand = it }, capitalizeFirst = true)
-        Field("Tags (comma separated)", tags, { tags = it }, capitalizeFirst = true)
-        HorizontalDivider(
-            modifier = Modifier.padding(vertical = 8.dp),
-            color = MaterialTheme.colorScheme.outlineVariant
-        )
-        Field("Serving size (required)", basis, { basis = it })
+        Text("Serving & nutrition", style = MaterialTheme.typography.titleMedium)
+        NumberField("Serving size (required)", basis, { basis = it })
         val unitOptions = standardUnits + "Custom unit"
         UnitChoices("Serving unit", unitOptions, if (customUnit) "Custom unit" else unit) {
             customUnit = it == "Custom unit"
@@ -60,11 +53,25 @@ import java.time.LocalDate
         }
         if (customUnit) Field("Serving units (e.g. g, ml, egg, slice)", unit, { unit = it })
         Text("Nutrition below is for $basis ${unit.ifBlank { "units" }}. Log any fraction, such as 0.75 serving.")
-        Field("Calories (cal)", calories, { calories = it }); Field("Protein (g)", protein, { protein = it }); Field("Carbs (g)", carbs, { carbs = it }); Field("Fat (g)", fat, { fat = it })
-        Text("Food-specific equivalents (optional)")
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            NumberField("Calories (cal)", calories, { calories = it }, Modifier.weight(1f))
+            NumberField("Protein (g)", protein, { protein = it }, Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            NumberField("Carbs (g)", carbs, { carbs = it }, Modifier.weight(1f))
+            NumberField("Fat (g)", fat, { fat = it }, Modifier.weight(1f))
+        }
+        HorizontalDivider()
+        Text("Make it easy to find · optional", style = MaterialTheme.typography.titleMedium)
+        Field("Description (optional)", description, { description = it }, singleLine = false, capitalizeFirst = true)
+        Field("Brand (optional)", brand, { brand = it }, capitalizeFirst = true)
+        Field("Tags (comma separated)", tags, { tags = it }, capitalizeFirst = true)
+        FoodPhotos(photos, { photos = it })
+        HorizontalDivider()
+        Text("Food-specific equivalents (optional)", style = MaterialTheme.typography.titleMedium)
         Text("Add equivalents to switch between weight, volume or fruit and vegetable sizes. For example, 1 medium apple = 180 g. Sizes are specific to each food; they are never estimated.")
         UnitChoices("Equivalent unit", standardUnits.filter { it != unit }, equivalentUnit) { equivalentUnit = it }
-        Field("Equivalent quantity for the serving above", equivalentQuantity, { equivalentQuantity = it })
+        NumberField("Equivalent quantity for the serving above", equivalentQuantity, { equivalentQuantity = it })
         OutlinedButton(enabled = equivalentUnit != unit && equivalentQuantity.toDoubleOrNull()?.let { it.isFinite() && it > 0 } == true, onClick = {
             mappings = (mappings.lines().filter { it.isNotBlank() && it.substringBefore('=').trim() != equivalentUnit } + "$equivalentUnit=$equivalentQuantity").joinToString("\n")
             equivalentQuantity = ""
@@ -94,6 +101,15 @@ import java.time.LocalDate
                 quantity = value.toDoubleOrNull()?.let { (it * snapshot.basisQuantity).pretty() } ?: ""
             }
         }, keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal)
+        ActionRow {
+            listOf("0.5" to "½ portion", "1" to "1 portion", "2" to "2 portions").forEach { (amount, label) ->
+                FilterChip(selected = portions.toDoubleOrNull() == amount.toDouble(), onClick = {
+                    portions = amount
+                    unit = snapshot.basisUnit
+                    quantity = (amount.toDouble() * snapshot.basisQuantity).pretty()
+                }, label = { Text(label) }, modifier = Modifier.heightIn(min = 48.dp))
+            }
+        }
         Field("Quantity", quantity, { value ->
             quantity = value
             portions = runCatching { snapshot.quantityIn(number(value, "Portion", true), unit, "serving").pretty() }.getOrDefault("")
@@ -121,16 +137,14 @@ import java.time.LocalDate
     var viewingMeal by rememberSaveable(date) { mutableStateOf<String?>(null) }
     var logMeal by remember { mutableStateOf("Breakfast") }
     var create by remember { mutableStateOf(false) }
+    var foodDestination by remember { mutableStateOf<String?>(null) }
     var createMeal by remember { mutableStateOf(false) }
     var logSavedMeal by remember { mutableStateOf<SavedMeal?>(null) }
     var log by remember { mutableStateOf<Food?>(null) }
     var portion by remember { mutableStateOf<MealEntry?>(null) }
-    var copy by remember { mutableStateOf(false) }
-    var copyMeal by rememberSaveable { mutableStateOf("Entire day") }
-    var destination by rememberSaveable { mutableStateOf(date.toString()) }
     val entries = state.entries.filter { it.date == date.toString() }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text("Your meals", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+    PageHeader("Your meals", "Choose a meal below to log what you ate.")
+    ActionRow {
         FilledTonalButton(onClick = { create = true }) {
             Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(4.dp))
@@ -149,11 +163,6 @@ import java.time.LocalDate
         Text("Food & meal library")
         Spacer(Modifier.weight(1f))
         Icon(Icons.Outlined.ChevronRight, contentDescription = null)
-    }
-    Section("Daily meals") {
-        NutritionText(entries.totals())
-        if (entries.isEmpty()) Text("A fresh start. Add your first food below.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedButton(onClick = { copy = true }, enabled = entries.isNotEmpty()) { Text("Copy meal or day") }
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     meals.forEach { meal ->
@@ -196,19 +205,18 @@ import java.time.LocalDate
     addingMeal?.let { meal ->
         FoodPickerPane(state, meal, date, { addingMeal = null }, { food ->
             addingMeal = null; logMeal = meal; log = food
-        }, { saved -> addingMeal = null; logMeal = meal; logSavedMeal = saved })
+        }, { saved -> addingMeal = null; logMeal = meal; logSavedMeal = saved }, createFood = {
+            addingMeal = null
+            foodDestination = meal
+            create = true
+        })
     }
     if (createMeal) SavedMealEditor(null, state.foods, { createMeal = false }, { repo.dao.savedMeal(it) })
     logSavedMeal?.let { saved -> SavedMealPortionEditor(saved, date, logMeal, { logSavedMeal = null }, { repo.saveEntry(it) }) }
-    if (create) FoodEditor(null, { create = false }, { repo.dao.food(it) })
+    if (create) FoodEditor(null, { create = false; foodDestination = null }, { food ->
+        repo.dao.food(food)
+        foodDestination?.let { meal -> logMeal = meal; log = food }
+    })
     log?.let { f -> PortionEditor(f, null, date, { log = null }, { repo.saveEntry(it) }, initialMeal = logMeal) }
     portion?.let { e -> PortionEditor(null, e, date, { portion = null }, { repo.saveEntry(it) }) }
-    if (copy) Editor("Copy meals (adds entries)", { copy = false }, {
-        val target = LocalDate.parse(destination)
-        repo.copyMeals(date.toString(), target.toString(), copyMeal.takeIf { it != "Entire day" })
-    }) {
-        Text("Existing entries at the destination are kept, including when copying to the same date.")
-        Choices("Copy", listOf("Entire day") + meals, copyMeal, { copyMeal = it })
-        Field("Destination (YYYY-MM-DD)", destination, { destination = it })
-    }
 }

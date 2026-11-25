@@ -40,15 +40,16 @@ import androidx.compose.ui.unit.dp
         if (item.description.isNotBlank()) Text(item.description)
         if (item.type == ExerciseType.Strength) {
             sets.forEachIndexed { i, set ->
-                Text("Set ${i + 1}")
-                Field("Reps for set ${i + 1}", set.first, { sets[i] = it to sets[i].second })
-                Field("Load kg for set ${i + 1} (blank = unweighted)", set.second, { sets[i] = sets[i].first to it })
-                TextButton(enabled = sets.size > 1, onClick = { sets.removeAt(i) }) { Text("Remove set ${i + 1}") }
+                Section("Set ${i + 1}") {
+                    NumberField("Reps for set ${i + 1}", set.first, { sets[i] = it to sets[i].second }, integer = true)
+                    NumberField("Load kg for set ${i + 1} (blank = unweighted)", set.second, { sets[i] = sets[i].first to it })
+                    TextButton(enabled = sets.size > 1, onClick = { sets.removeAt(i) }) { Text("Remove set ${i + 1}") }
+                }
             }
-            OutlinedButton(onClick = { sets.add("8" to "") }) { Text("Add set") }
+            OutlinedButton(onClick = { sets.add(sets.lastOrNull() ?: ("8" to "")) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Add set") }
         } else {
-            Field("Duration (minutes)", minutes, { minutes = it }); Field("Distance km (optional)", distance, { distance = it })
-            Field("Pace min/km (optional, used without distance)", pace, { pace = it }); Field("Incline % (optional)", incline, { incline = it })
+            NumberField("Duration (minutes)", minutes, { minutes = it }); NumberField("Distance km (optional)", distance, { distance = it })
+            NumberField("Pace min/km (optional, used without distance)", pace, { pace = it }); NumberField("Incline % (optional)", incline, { incline = it })
             val derived = runCatching { number(minutes, "Duration", true) / number(distance, "Distance", true) }.getOrNull()
             if (derived != null && derived.isFinite()) Text("Calculated pace: ${derived.pretty()} min/km")
         }
@@ -60,12 +61,14 @@ import androidx.compose.ui.unit.dp
 }
 @Composable fun WorkoutEditor(
     title: String, initialName: String, initialItems: List<WorkoutItem>, exercises: List<Exercise>, routine: Boolean,
-    dismiss: () -> Unit, save: suspend (String, List<WorkoutItem>) -> Unit
+    dismiss: () -> Unit, save: suspend (String, List<WorkoutItem>) -> Unit,
+    saveExercise: suspend (Exercise) -> Unit
 ) {
     var name by rememberSaveable { mutableStateOf(initialName) }
     var items by remember { mutableStateOf(initialItems) }
     var editing by remember { mutableStateOf<String?>(null) }
     var search by rememberSaveable { mutableStateOf("") }
+    var creatingExercise by remember { mutableStateOf(false) }
     Editor(title, dismiss, {
         requireName(name); if (routine) require(items.isNotEmpty()) { "Add at least one exercise." }
         items.forEach { it.validate() }; save(name.trim(), items)
@@ -86,9 +89,15 @@ import androidx.compose.ui.unit.dp
         }
         Field("Find exercise by name or tag", search, { search = it })
         val matches = exercises.filter { it.name.contains(search, true) || it.tags.any { tag -> tag.contains(search, true) } }
-        if (matches.isEmpty()) Text("Create an exercise in the library first.")
+        TextButton(onClick = { creatingExercise = true }) { Text("Create a new exercise") }
+        if (matches.isEmpty()) Text("No matching exercises. Create one above or try another search.")
         matches.forEach { exercise -> OutlinedButton(onClick = { items = items + exercise.planned() }) { Text("Add ${exercise.name}") } }
     }
+    if (creatingExercise) ExerciseEditor(null, { creatingExercise = false }, { exercise ->
+        saveExercise(exercise)
+        items = items + exercise.planned()
+        search = ""
+    })
     items.find { it.id == editing }?.let { item ->
         WorkoutItemEditor(item, routine, { editing = null }, { updated -> items = items.map { if (it.id == updated.id) updated else it } })
     }
@@ -109,14 +118,12 @@ import androidx.compose.ui.unit.dp
     var sessionEditor by remember { mutableStateOf(false) }
     var session by remember { mutableStateOf<Session?>(null) }
     var repeatPicker by remember { mutableStateOf(false) }
-    Text("Workouts", style = MaterialTheme.typography.headlineSmall)
-    ActionRow {
-        OutlinedButton(onClick = openLibrary) { Text("Exercise library") }
-        TextButton(onClick = { exerciseEditor = true }) { Text("Create exercise") }
-    }
+    PageHeader("Workouts", "Log a session or start with a familiar routine.")
+    OutlinedButton(onClick = openLibrary, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Exercise library") }
+    TextButton(onClick = { exerciseEditor = true }) { Text("Create exercise") }
     Section("Daily sessions") {
         ActionRow {
-            Button(onClick = { session = null; sessionEditor = true }) { Text("New session") }
+            Button(onClick = { session = null; sessionEditor = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("New session") }
             TextButton(onClick = { repeatPicker = true }) { Text("Repeat a previous session") }
         }
         val sessions = state.sessions.filter { it.date == date.toString() }
@@ -177,8 +184,8 @@ import androidx.compose.ui.unit.dp
     if (exerciseEditor) ExerciseEditor(null, { exerciseEditor = false }, { repo.dao.exercise(it) })
     if (routineEditor) WorkoutEditor("Routine", routine?.name ?: "", routine?.items ?: emptyList(), state.exercises, true, { routineEditor = false }, { name, items ->
         repo.dao.routine(Routine(routine?.id ?: newId(), name, items.map { it.copy(completed = false) }))
-    })
+    }, saveExercise = { repo.dao.exercise(it) })
     if (sessionEditor) WorkoutEditor("Workout session", session?.name ?: "Workout", session?.items ?: emptyList(), state.exercises, false, { sessionEditor = false }, { name, items ->
         repo.dao.session(Session(session?.id ?: newId(), session?.date ?: date.toString(), name, items))
-    })
+    }, saveExercise = { repo.dao.exercise(it) })
 }

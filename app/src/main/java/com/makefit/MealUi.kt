@@ -70,6 +70,7 @@ fun MealDetailsPane(
     add: () -> Unit, edit: (MealEntry) -> Unit, duplicate: (MealEntry) -> Unit, delete: (MealEntry) -> Unit
 ) {
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        DialogSystemBars()
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -172,7 +173,7 @@ fun SavedMealEditor(meal: SavedMeal?, foods: List<Food>, dismiss: () -> Unit, sa
         } else {
             val food = selected!!
             Text(food.name, style = MaterialTheme.typography.titleMedium)
-            Field("Food quantity", quantity, { quantity = it })
+            NumberField("Food quantity", quantity, { quantity = it })
             UnitChoices("Food unit", food.units(), unit) { next ->
                 runCatching { food.quantityIn(number(quantity, "Quantity", true), unit, next) }
                     .onSuccess { quantity = it.toString() }
@@ -202,7 +203,7 @@ fun SavedMealPortionEditor(meal: SavedMeal, date: LocalDate, initialPeriod: Stri
     Editor("Log ${meal.name}", dismiss, { save(meal.log(date, period, number(portions, "Meals", true))) }) {
         Text(date.toString())
         Choices("Meal", meals, period, { period = it })
-        Field("Number of meals", portions, { portions = it })
+        NumberField("Number of meals", portions, { portions = it })
         Text("Use 0.5 for half a meal, 2 for two meals.")
         val scale = runCatching { number(portions, "Meals", true).also { meal.nutrition() * it } }.getOrNull()
         if (scale != null) {

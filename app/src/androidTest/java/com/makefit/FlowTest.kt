@@ -48,6 +48,36 @@ class FlowTest {
     }
     private fun closeMeal() { compose.onNodeWithContentDescription("Close meal details").performClick() }
     private fun input(label: String, value: String) { compose.onNodeWithText(label).performScrollTo().performTextInput(value) }
+    @Test fun createFoodFromMealSearchContinuesDirectlyToLogging() {
+        click("Meals")
+        compose.onNodeWithContentDescription("Add food to Breakfast").performScrollTo().performClick()
+        click("Create a new food")
+        await("New food")
+        input("Food title (required)", "Quick oats")
+        input("Calories (cal)", "100")
+        input("Protein (g)", "3")
+        input("Carbs (g)", "15")
+        input("Fat (g)", "2")
+        click("Save")
+        await("Log Quick oats")
+        click("Save")
+        openMeal("Breakfast")
+        compose.onNodeWithText("Quick oats • 100 g").assertExists()
+    }
+
+    @Test fun createExerciseWithoutLeavingWorkoutSession() {
+        click("Workouts")
+        click("New session")
+        click("Create a new exercise")
+        input("Exercise name", "Quick squat")
+        // The exercise editor is stacked above the still-open session editor.
+        compose.onAllNodesWithText("Save").onLast().assertIsDisplayed().performClick()
+        await("1. Quick squat")
+        click("Save")
+        await("Daily sessions")
+        compose.onNodeWithText("Quick squat").assertExists()
+    }
+
     @Test fun dayAndDashboardHaveSeparateContent() {
         compose.onNodeWithText("Day").assertIsSelected()
         compose.onNodeWithText("Add food").assertExists()

@@ -3,6 +3,8 @@
 package com.makefit
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
@@ -14,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import kotlin.math.roundToInt
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -25,8 +26,9 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.temporal.TemporalAdjusters
 
-@Composable fun CalorieSummary(value: Double, target: Double?) {
-    Section("Calories") {
+@Composable fun CalorieSummary(value: Double, target: Double?, onClick: (() -> Unit)? = null) {
+    Section("Calories", modifier = if (onClick != null) Modifier.clickable(role = Role.Button, onClickLabel = "View nutrition by meal time", onClick = onClick) else Modifier) {
+        if (onClick != null) Text("View by meal time →", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 target?.let { "${value.pretty()} / ${it.pretty()} cal" } ?: "${value.pretty()} cal",
@@ -54,13 +56,14 @@ import java.time.temporal.TemporalAdjusters
     }
 }
 
-@Composable fun MacroSummary(total: Nutrition) {
+@Composable fun MacroSummary(total: Nutrition, onClick: (() -> Unit)? = null) {
     val labels = listOf("Carbs", "Fat", "Protein")
     val grams = listOf(total.carbs, total.fat, total.protein)
     val shares = total.macroShares()
     val percentages = shares.map { (it * 100).roundToInt() }
-    val colors = listOf(Color(0xFF2196F3), Color(0xFFFF9800), Color(0xFFE040FB))
-    Section("Macros") {
+    val colors = listOf(MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.primary)
+    Section("Macros", modifier = if (onClick != null) Modifier.clickable(role = Role.Button, onClickLabel = "View nutrition by meal time", onClick = onClick) else Modifier) {
+        if (onClick != null) Text("View by meal time →", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         Text("Share of macro calories", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             labels.forEachIndexed { index, label ->
@@ -127,26 +130,28 @@ import java.time.temporal.TemporalAdjusters
         if (showData) values.forEach { (date, value) -> Text("$date: ${value?.let { "${it.roundToInt()} $unit" } ?: "Not recorded"}") }
     }
 }
-@Composable fun DayScreen(state: Backup, date: LocalDate, onMeals: () -> Unit, onWorkouts: () -> Unit, onWeight: () -> Unit) {
+@Composable fun DayScreen(state: Backup, date: LocalDate, onMeals: () -> Unit, onWorkouts: () -> Unit, onWeight: () -> Unit, onNutrition: () -> Unit = {}) {
     val entries = state.entries.filter { it.date == date.toString() }
     val total = entries.totals()
     val profile = state.profile
     val weightUnit = profile.weightUnit
     fun displayWeight(kg: Double) = "${weightUnit.fromKg(kg).roundToInt()} ${weightUnit.symbol}"
-    Text(if (profile.name.isBlank()) "Your day, at a glance" else "${profile.name}’s day", style = MaterialTheme.typography.headlineSmall)
-    CalorieSummary(total.calories, profile.calories)
-    MacroSummary(total)
-    Section("Food") {
+    PageHeader(if (profile.name.isBlank()) "Your day, at a glance" else "${profile.name}’s day", "Your daily food, movement and weight.")
+    Section("Quick log") {
         Text("${entries.size} food entries logged for this day", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Button(onClick = onMeals, modifier = Modifier.fillMaxWidth()) { Text("Add food") }
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(onClick = onMeals, modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp)) { Text("Add food") }
+            OutlinedButton(onClick = onWorkouts, modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)) { Text("Log a workout") }
+        }
     }
+    CalorieSummary(total.calories, profile.calories, onClick = onNutrition)
+    MacroSummary(total, onClick = onNutrition)
     Section("Movement") {
         val sessions = state.sessions.filter { it.date == date.toString() }
         Text("${sessions.flatMap { it.items }.count { it.completed }} exercises completed today")
         Text("${sessions.count { it.completed }} of ${sessions.size} sessions completed today")
         Text("${weeklyCount(state.sessions, date)} completed sessions this week" + (profile.weeklySessions?.let { " / $it target" } ?: " · no target"))
         Text("Weeks start on Monday.")
-        Button(onClick = onWorkouts, modifier = Modifier.fillMaxWidth()) { Text("Log a workout") }
     }
     Section("Body weight") {
         val current = state.weights.filter { it.date <= date.toString() }.maxByOrNull { it.date }
@@ -176,7 +181,7 @@ import java.time.temporal.TemporalAdjusters
     var days by rememberSaveable { mutableStateOf(7) }
     val weightUnit = state.profile.weightUnit
     fun displayWeight(kg: Double) = "${weightUnit.fromKg(kg).roundToInt()} ${weightUnit.symbol}"
-    Text("Your trends", style = MaterialTheme.typography.headlineSmall)
+    PageHeader("Your trends", "See your progress, one day at a time.")
     HistoryRangePicker(date, days, { days = it })
     val dates = historyDates(date, days)
     val totals = dates.map { d -> d.toString() to state.entries.filter { it.date == d.toString() }.totals() }
@@ -207,7 +212,7 @@ import java.time.temporal.TemporalAdjusters
             value.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 }?.let { value = next.fromKg(unit.toKg(it)).toString() }
             unit = next
         })
-        Field("Weight (${unit.symbol})", value, { value = it }); Field("Note (optional)", note, { note = it }, singleLine = false, capitalizeFirst = true)
+        NumberField("Weight (${unit.symbol})", value, { value = it }); Field("Note (optional)", note, { note = it }, singleLine = false, capitalizeFirst = true)
         Text("One record per date. Saving replaces the weight on this date.")
     }
 }
@@ -231,21 +236,23 @@ import java.time.temporal.TemporalAdjusters
             weight.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 }?.let { weight = next.fromKg(unit.toKg(it)).wholeTarget() }
             unit = next
         })
-        Field("Target weight (${unit.symbol})", weight, { weight = it }); Field("Daily calories (cal)", calories, { calories = it })
-        Field("Daily protein (g)", protein, { protein = it }); Field("Daily carbs (g)", carbs, { carbs = it }); Field("Daily fat (g)", fat, { fat = it })
-        Field("Workout sessions per week", sessions, { sessions = it })
+        NumberField("Target weight (${unit.symbol})", weight, { weight = it }); NumberField("Daily calories (cal)", calories, { calories = it })
+        NumberField("Daily protein (g)", protein, { protein = it }); NumberField("Daily carbs (g)", carbs, { carbs = it }); NumberField("Daily fat (g)", fat, { fat = it })
+        NumberField("Workout sessions per week", sessions, { sessions = it }, integer = true)
     }
 }
-@Composable fun ProfileScreen(state: Backup, date: LocalDate, repo: Repository, onWeight: () -> Unit, export: () -> Unit, restore: () -> Unit, notify: (suspend () -> Unit) -> Unit) {
+@Composable fun ProfileScreen(state: Backup, date: LocalDate, repo: Repository, onWeight: () -> Unit, export: () -> Unit, restore: () -> Unit, notify: (suspend () -> Unit) -> Unit, onDateSelect: (LocalDate) -> Unit) {
     var edit by remember { mutableStateOf(false) }
-    Section("Profile") {
-        Text(state.profile.name.ifBlank { "Your profile" }, style = MaterialTheme.typography.headlineSmall)
+    PageHeader("Your profile", "Your preferences, goals and personal data.")
+    Section("Personal goals") {
+        if (state.profile.name.isNotBlank()) Text(state.profile.name, style = MaterialTheme.typography.titleLarge)
         Text("Your goals, set by you. No account required.")
         Button(onClick = { edit = true }) { Text("Edit profile and targets") }
         state.profile.weightTarget?.let { Text("Target weight: ${state.profile.weightUnit.fromKg(it).wholeTarget()} ${state.profile.weightUnit.symbol}") }
         Text("${weeklyCount(state.sessions, date)} completed sessions in the selected week" + (state.profile.weeklySessions?.let { " / $it target" } ?: ""))
     }
     Section("Weight records") {
+        DateField("Record date", date, onDateSelect)
         Button(onClick = onWeight) { Text("Record or edit weight for $date") }
         state.weights.sortedByDescending { it.date }.forEach { w ->
             Text("${w.date} · ${state.profile.weightUnit.fromKg(w.kg).pretty()} ${state.profile.weightUnit.symbol}" + if (w.note.isBlank()) "" else " · ${w.note}")

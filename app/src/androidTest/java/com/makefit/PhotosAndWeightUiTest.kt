@@ -74,7 +74,7 @@ class PhotosAndWeightUiTest {
         compose.onNodeWithText("kg").performClick()
         compose.onNodeWithText("lb").performClick()
         compose.onNodeWithText("Weight (lb)").performTextInput("100")
-        compose.onNodeWithText("Save").performScrollTo().performClick()
+        compose.onNodeWithText("Save").assertIsDisplayed().performClick()
         compose.runOnIdle {
             assertEquals(45.359237, saved!!.kg, 0.000001)
             assertEquals(WeightUnit.Lb, selected)

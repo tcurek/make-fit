@@ -22,13 +22,14 @@ import androidx.compose.ui.window.DialogProperties
 import java.time.LocalDate
 
 @Composable
-fun FoodPickerPane(state: Backup, meal: String, date: LocalDate, dismiss: () -> Unit, select: (Food) -> Unit, selectMeal: (SavedMeal) -> Unit) {
+fun FoodPickerPane(state: Backup, meal: String, date: LocalDate, dismiss: () -> Unit, select: (Food) -> Unit, selectMeal: (SavedMeal) -> Unit, createFood: () -> Unit) {
     var query by rememberSaveable(meal, date) { mutableStateOf("") }
     val matches = state.foodsForMeal(meal, query)
     val mealMatches = state.savedMeals.filter { query.isBlank() || it.matches(query) }
     val listState = rememberLazyListState()
     LaunchedEffect(query) { listState.scrollToItem(0) }
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        DialogSystemBars()
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
                 Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 20.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -38,7 +39,7 @@ fun FoodPickerPane(state: Backup, meal: String, date: LocalDate, dismiss: () -> 
                         Text(date.toString(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                TextField(
+                OutlinedTextField(
                     value = query, onValueChange = { query = it },
                     label = { Text("Search foods and meals") },
                     placeholder = { Text("Food, meal name or tag") },
@@ -48,13 +49,14 @@ fun FoodPickerPane(state: Backup, meal: String, date: LocalDate, dismiss: () -> 
                             Icon(Icons.Outlined.Close, contentDescription = "Clear search")
                         }
                     },
-                    singleLine = true, shape = RoundedCornerShape(20.dp),
-                    colors = TextFieldDefaults.colors(
-                        focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                        unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent
-                    ),
+                    singleLine = true, shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)
                 )
+                TextButton(onClick = createFood, modifier = Modifier.padding(horizontal = 20.dp).heightIn(min = 48.dp)) {
+                    Icon(Icons.Outlined.Add, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Create a new food")
+                }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 LazyColumn(
                     state = listState, modifier = Modifier.weight(1f).fillMaxWidth(),

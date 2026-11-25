@@ -5,7 +5,6 @@ package com.makefit
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material3.*
@@ -17,6 +16,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -39,7 +39,7 @@ fun DateNavigation(date: LocalDate, onSelect: (LocalDate) -> Unit) {
     val end = LocalDate.parse(stripEnd)
     if (date < end.minusDays(6) || date > end) stripEnd = date.toString()
     val dateLabel = if (date == today) "Today" else date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
-    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+    Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 12.dp)) {
         Row(Modifier.fillMaxWidth()) {
             TextButton(onClick = { open = true }) {
                 Text(dateLabel, style = MaterialTheme.typography.titleLarge)
@@ -53,18 +53,19 @@ fun DateNavigation(date: LocalDate, onSelect: (LocalDate) -> Unit) {
             weekDates(LocalDate.parse(stripEnd)).forEach { day ->
                 val selected = day == date
                 Box(
-                    Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    Modifier.weight(1f).heightIn(min = 56.dp)
                         .selectable(selected = selected, role = Role.RadioButton, onClick = { onSelect(day) })
                         .semantics { contentDescription = day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)) },
                     contentAlignment = Alignment.Center
                 ) {
                     Surface(
-                        shape = CircleShape,
-                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.background,
                         contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                     ) {
-                        Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                            Text(listOf("M", "T", "W", "T", "F", "S", "S")[day.dayOfWeek.value - 1], style = MaterialTheme.typography.titleSmall)
+                        Column(Modifier.widthIn(min = 40.dp).padding(horizontal = 4.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(listOf("M", "T", "W", "T", "F", "S", "S")[day.dayOfWeek.value - 1], style = MaterialTheme.typography.labelMedium)
+                            Text(day.dayOfMonth.toString(), style = MaterialTheme.typography.titleSmall)
                         }
                     }
                 }
@@ -78,7 +79,7 @@ fun DateNavigation(date: LocalDate, onSelect: (LocalDate) -> Unit) {
 }
 
 @Composable
-private fun CalendarDateDialog(date: LocalDate, onDismiss: () -> Unit, onSelect: (LocalDate) -> Unit) {
+fun CalendarDateDialog(date: LocalDate, onDismiss: () -> Unit, onSelect: (LocalDate) -> Unit) {
     val picker = rememberDatePickerState(initialSelectedDateMillis = date.pickerMillis())
     DatePickerDialog(
         onDismissRequest = onDismiss,
