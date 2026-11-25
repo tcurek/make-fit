@@ -98,7 +98,7 @@ import java.time.LocalDate
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
                 NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {
-                    val tabs = listOf("Day" to Icons.Outlined.Today, "Meals" to Icons.Outlined.Restaurant, "Dashboard" to Icons.Outlined.Dashboard, "Workouts" to Icons.Outlined.FitnessCenter, "Profile" to Icons.Outlined.Person)
+                    val tabs = listOf("Day" to Icons.Outlined.Today, "Meals" to Icons.Outlined.Restaurant, "Workouts" to Icons.Outlined.FitnessCenter, "Dashboard" to Icons.Outlined.Dashboard, "Profile" to Icons.Outlined.Person)
                     tabs.forEach { (name, icon) -> NavigationBarItem(selected = current == name || (name == "Day" && current == "NutritionBreakdown") || (name == "Meals" && current == "FoodLibrary") || (name == "Workouts" && current == "ExerciseLibrary"), onClick = { navigate(name) }, icon = { Icon(icon, contentDescription = null) }, label = { Text(name, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }) }
                 }
             }

@@ -64,6 +64,25 @@ class NotificationSettingsTest {
         }
     }
 
+    @Test fun reminderLabelsSitBesideTimeButtonsWithoutHelperText() {
+        Reminders.save(context, ReminderSettings(enabled = true, weightEnabled = true, mealsEnabled = true))
+        showSettings()
+        compose.onNodeWithText("Daily reminders", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Choose one daily time", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Weight reminder time").assertDoesNotExist()
+        listOf(
+            "Remind me at" to "8:00 AM",
+            "Breakfast remind me at" to "9:00 AM",
+            "Lunch remind me at" to "12:00 PM",
+            "Dinner remind me at" to "6:00 PM"
+        ).forEach { (label, time) ->
+            compose.onNodeWithText(label).performScrollTo()
+            val labelBounds = compose.onNodeWithText(label).fetchSemanticsNode().boundsInRoot
+            val timeBounds = compose.onNodeWithText(time).fetchSemanticsNode().boundsInRoot
+            assertTrue("$label should be left of its time button", labelBounds.right <= timeBounds.left)
+            assertEquals(labelBounds.center.y, timeBounds.center.y, 1f)
+        }
+    }
     @Test fun settingsPersistIncludingNoneAndCustomTimes() {
         val settings = ReminderSettings(true, true, 487, true, null, 750, 1110)
         Reminders.save(context, settings)

@@ -57,18 +57,16 @@ fun NotificationSettingsSection() {
             }) { Text("Open notification settings") }
         }
         if (settings.enabled) {
-            Text("Daily reminders use your phone’s local timezone and AM/PM times. Android may delay reminders to save battery.", style = MaterialTheme.typography.bodyMedium)
             ReminderToggle("Weight reminder", settings.weightEnabled) { update(settings.copy(weightEnabled = it)) }
             if (settings.weightEnabled) {
-                ReminderTimeRow("Weight reminder time", settings.weightTime, false) { update(settings.copy(weightTime = requireNotNull(it))) }
+                ReminderTimeRow("Remind me at", settings.weightTime, false) { update(settings.copy(weightTime = requireNotNull(it))) }
             }
             HorizontalDivider()
             ReminderToggle("Meal logging reminders", settings.mealsEnabled) { update(settings.copy(mealsEnabled = it)) }
             if (settings.mealsEnabled) {
-                Text("Choose one daily time per meal, or None to skip it.", style = MaterialTheme.typography.bodyMedium)
-                ReminderTimeRow("Breakfast", settings.breakfastTime, true, 540) { update(settings.copy(breakfastTime = it)) }
-                ReminderTimeRow("Lunch", settings.lunchTime, true, 720) { update(settings.copy(lunchTime = it)) }
-                ReminderTimeRow("Dinner", settings.dinnerTime, true, 1080) { update(settings.copy(dinnerTime = it)) }
+                ReminderTimeRow("Breakfast remind me at", settings.breakfastTime, true, 540) { update(settings.copy(breakfastTime = it)) }
+                ReminderTimeRow("Lunch remind me at", settings.lunchTime, true, 720) { update(settings.copy(lunchTime = it)) }
+                ReminderTimeRow("Dinner remind me at", settings.dinnerTime, true, 1080) { update(settings.copy(dinnerTime = it)) }
             }
         }
     }
@@ -87,8 +85,12 @@ private fun ReminderToggle(label: String, checked: Boolean, onChange: (Boolean) 
 @Composable
 private fun ReminderTimeRow(label: String, minutes: Int?, optional: Boolean, default: Int = 480, onChange: (Int?) -> Unit) {
     val context = LocalContext.current
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label, style = MaterialTheme.typography.bodyLarge)
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(onClick = {
                 val initial = minutes ?: default
