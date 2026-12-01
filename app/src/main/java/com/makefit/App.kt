@@ -31,26 +31,55 @@ import java.time.LocalDate
 @Composable fun MakeFitApp(vm: FitViewModel = viewModel(), reminderDestination: String? = null, onReminderOpened: () -> Unit = {}) {
     val dark = isSystemInDarkTheme()
     val colors = if (dark) darkColorScheme(
-        primary = Color(0xFF80D5C6), onPrimary = Color(0xFF00382F), primaryContainer = Color(0xFF164E44), onPrimaryContainer = Color(0xFFB8F2E4),
-        secondary = Color(0xFFA8C8F0), secondaryContainer = Color(0xFF253F5B), onSecondaryContainer = Color(0xFFD2E4FF),
-        tertiary = Color(0xFFE5C18D), onTertiary = Color(0xFF422D08),
-        background = Color(0xFF101816), surface = Color(0xFF101816), onBackground = Color(0xFFE0EAE5), onSurface = Color(0xFFE0EAE5),
-        surfaceVariant = Color(0xFF30413B), onSurfaceVariant = Color(0xFFB9CBC2), outline = Color(0xFF84988D), outlineVariant = Color(0xFF3C5046),
-        surfaceContainerLow = Color(0xFF19231E), surfaceContainer = Color(0xFF202D26), surfaceContainerHigh = Color(0xFF28382F), surfaceContainerHighest = Color(0xFF304139)
+        primary = Color(0xFF34D399), onPrimary = Color(0xFF022C22),
+        primaryContainer = Color(0xFF065F46), onPrimaryContainer = Color(0xFFD1FAE5),
+        secondary = Color(0xFF60A5FA), onSecondary = Color(0xFF0B1F44),
+        secondaryContainer = Color(0xFF1E3A5F), onSecondaryContainer = Color(0xFFDBEAFE),
+        tertiary = Color(0xFFFB923C), onTertiary = Color(0xFF3B1504),
+        tertiaryContainer = Color(0xFF6B2A0C), onTertiaryContainer = Color(0xFFFFEDD5),
+        error = Color(0xFFF87171), onError = Color(0xFF450A0A),
+        errorContainer = Color(0xFF7F1D1D), onErrorContainer = Color(0xFFFEE2E2),
+        background = Color(0xFF0B1110), surface = Color(0xFF0B1110),
+        onBackground = Color(0xFFF1F5F9), onSurface = Color(0xFFF1F5F9),
+        surfaceVariant = Color(0xFF1E2926), onSurfaceVariant = Color(0xFFCBD5E1),
+        outline = Color(0xFF64748B), outlineVariant = Color(0xFF283632),
+        surfaceContainerLowest = Color(0xFF090E0D),
+        surfaceContainerLow = Color(0xFF131C1A),
+        surfaceContainer = Color(0xFF1B2724),
+        surfaceContainerHigh = Color(0xFF23322E),
+        surfaceContainerHighest = Color(0xFF2C3E39)
     ) else lightColorScheme(
-        primary = Color(0xFF006B60), onPrimary = Color.White, primaryContainer = Color(0xFFD0EDE3), onPrimaryContainer = Color(0xFF154D40),
-        secondary = Color(0xFF405F80), secondaryContainer = Color(0xFFE2ECF8), onSecondaryContainer = Color(0xFF233F5D),
-        tertiary = Color(0xFF805610), onTertiary = Color.White,
-        background = Color(0xFFF7F9F5), surface = Color(0xFFF7F9F5), onBackground = Color(0xFF192C24), onSurface = Color(0xFF192C24),
-        surfaceVariant = Color(0xFFE6EEE7), onSurfaceVariant = Color(0xFF4B6054), outline = Color(0xFF708579), outlineVariant = Color(0xFFD1DDD3),
-        surfaceContainerLow = Color.White, surfaceContainer = Color(0xFFEEF3ED), surfaceContainerHigh = Color(0xFFE7EFE7), surfaceContainerHighest = Color(0xFFE0EAE1)
+        primary = Color(0xFF047857), onPrimary = Color.White,
+        primaryContainer = Color(0xFFD1FAE5), onPrimaryContainer = Color(0xFF064E3B),
+        secondary = Color(0xFF2563EB), onSecondary = Color.White,
+        secondaryContainer = Color(0xFFDBEAFE), onSecondaryContainer = Color(0xFF1E3A8A),
+        tertiary = Color(0xFFC2410C), onTertiary = Color.White,
+        tertiaryContainer = Color(0xFFFFEDD5), onTertiaryContainer = Color(0xFF7C2D12),
+        error = Color(0xFFDC2626), onError = Color.White,
+        errorContainer = Color(0xFFFEE2E2), onErrorContainer = Color(0xFF7F1D1D),
+        background = Color(0xFFF2F6F4), surface = Color(0xFFF2F6F4),
+        onBackground = Color(0xFF0F172A), onSurface = Color(0xFF0F172A),
+        surfaceVariant = Color(0xFFE2ECE8), onSurfaceVariant = Color(0xFF475569),
+        outline = Color(0xFF64748B), outlineVariant = Color(0xFFCBD5E1),
+        surfaceContainerLowest = Color.White,
+        surfaceContainerLow = Color.White,
+        surfaceContainer = Color(0xFFF1F5F9),
+        surfaceContainerHigh = Color(0xFFE2E8F0),
+        surfaceContainerHighest = Color(0xFFD5E0DC)
     )
     MaterialTheme(colorScheme = colors, typography = Typography(
-        headlineSmall = TextStyle(fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
-        titleLarge = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold),
-        titleMedium = TextStyle(fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold),
+        displayMedium = TextStyle(fontSize = 44.sp, lineHeight = 50.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp, fontFeatureSettings = "tnum"),
+        headlineMedium = TextStyle(fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp, fontFeatureSettings = "tnum"),
+        headlineSmall = TextStyle(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
+        titleLarge = TextStyle(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+        titleMedium = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+        titleSmall = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
         bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
-        bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp)
+        bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 21.sp),
+        bodySmall = TextStyle(fontSize = 13.sp, lineHeight = 19.sp),
+        labelLarge = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
+        labelMedium = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
+        labelSmall = TextStyle(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium)
     ), shapes = Shapes(small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(20.dp), large = RoundedCornerShape(24.dp))) {
         val state by vm.state.collectAsStateWithLifecycle()
         val data = state
@@ -97,9 +126,26 @@ import java.time.LocalDate
         Scaffold(
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {
-                    val tabs = listOf("Day" to Icons.Outlined.Today, "Meals" to Icons.Outlined.Restaurant, "Workouts" to Icons.Outlined.FitnessCenter, "Dashboard" to Icons.Outlined.Dashboard, "Profile" to Icons.Outlined.Person)
-                    tabs.forEach { (name, icon) -> NavigationBarItem(selected = current == name || (name == "Day" && current == "NutritionBreakdown") || (name == "Meals" && current == "FoodLibrary") || (name == "Workouts" && current == "ExerciseLibrary"), onClick = { navigate(name) }, icon = { Icon(icon, contentDescription = null) }, label = { Text(name, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }) }
+                Column {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+                    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {
+                        val tabs = listOf("Day" to Icons.Outlined.Today, "Meals" to Icons.Outlined.Restaurant, "Workouts" to Icons.Outlined.FitnessCenter, "Dashboard" to Icons.Outlined.Dashboard, "Profile" to Icons.Outlined.Person)
+                        tabs.forEach { (name, icon) ->
+                            NavigationBarItem(
+                                selected = current == name || (name == "Day" && current in listOf("NutritionBreakdown", "StepsBreakdown")) || (name == "Meals" && current == "FoodLibrary") || (name == "Workouts" && current == "ExerciseLibrary"),
+                                onClick = { navigate(name) },
+                                icon = { Icon(icon, contentDescription = null) },
+                                label = { Text(name, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            )
+                        }
+                    }
                 }
             }
         ) { padding ->
@@ -109,8 +155,9 @@ import java.time.LocalDate
                 }
                 if (data == null) Box(Modifier.padding(24.dp)) { CircularProgressIndicator() }
                 else NavHost(navController = nav, startDestination = "Day", modifier = Modifier.weight(1f).widthIn(max = 720.dp).fillMaxWidth()) {
-                    composable("Day") { ScreenColumn { DayScreen(data, date, { navigate("Meals") }, { navigate("Workouts") }, { weightEditor = true }, onNutrition = { nav.navigate("NutritionBreakdown") { launchSingleTop = true } }) } }
+                    composable("Day") { ScreenColumn { DayScreen(data, date, { navigate("Meals") }, { navigate("Workouts") }, { weightEditor = true }, onNutrition = { nav.navigate("NutritionBreakdown") { launchSingleTop = true } }, onSteps = { nav.navigate("StepsBreakdown") { launchSingleTop = true } }) } }
                     composable("NutritionBreakdown") { ScreenColumn { NutritionBreakdownScreen(data, date, back = { nav.popBackStack() }) } }
+                    composable("StepsBreakdown") { ScreenColumn { StepsBreakdownScreen(data.steps, date, target = data.profile.stepTarget, back = { nav.popBackStack() }) } }
                     composable("Dashboard") { ScreenColumn { DashboardScreen(data, date) } }
                     composable("Meals") { ScreenColumn {
                         MealsScreen(data, date, vm.repository, notify, { meal ->

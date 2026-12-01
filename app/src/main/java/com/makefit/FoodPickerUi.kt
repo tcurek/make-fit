@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -52,8 +53,11 @@ fun FoodPickerPane(state: Backup, meal: String, date: LocalDate, dismiss: () -> 
                     singleLine = true, shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)
                 )
-                TextButton(onClick = createFood, modifier = Modifier.padding(horizontal = 20.dp).heightIn(min = 48.dp)) {
-                    Icon(Icons.Outlined.Add, contentDescription = null)
+                FilledTonalButton(
+                    onClick = createFood,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 12.dp).heightIn(min = 48.dp)
+                ) {
+                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Create a new food")
                 }
@@ -68,7 +72,12 @@ fun FoodPickerPane(state: Backup, meal: String, date: LocalDate, dismiss: () -> 
                         Text(if (query.isBlank()) "Your latest picks, ready to log again." else "${matches.size + mealMatches.size} ${if (matches.size + mealMatches.size == 1) "match" else "matches"} by name or tag", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (matches.isEmpty() && mealMatches.isEmpty()) item {
-                        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = cardBorder(),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Icon(if (query.isBlank()) Icons.Outlined.History else Icons.Outlined.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                 Text(if (query.isBlank()) "No history yet" else "No matching foods or meals.", style = MaterialTheme.typography.titleMedium)
@@ -77,12 +86,30 @@ fun FoodPickerPane(state: Backup, meal: String, date: LocalDate, dismiss: () -> 
                         }
                     }
                     items(mealMatches, key = { "meal:${it.id}" }) { saved ->
-                        Card(onClick = { selectMeal(saved) }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Add ${saved.name} to $meal" },
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(saved.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                Text("Meal · ${saved.foods.size} foods · ${saved.nutrition().calories.pretty()} cal")
-                                Text(saved.foods.joinToString(" · ") { "${it.food.name} ${it.quantity.pretty()} ${it.unit}" }, style = MaterialTheme.typography.bodySmall)
+                        Card(
+                            onClick = { selectMeal(saved) },
+                            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Add ${saved.name} to $meal" },
+                            shape = MaterialTheme.shapes.medium,
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                            border = cardBorder()
+                        ) {
+                            Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(saved.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        "Meal · ${saved.foods.size} foods · ${saved.nutrition().calories.pretty()} cal",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        saved.foods.joinToString(" · ") { "${it.food.name} ${it.quantity.pretty()} ${it.unit}" },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }
@@ -90,9 +117,11 @@ fun FoodPickerPane(state: Backup, meal: String, date: LocalDate, dismiss: () -> 
                         Card(
                             onClick = { select(food) },
                             modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Add ${food.name} to $meal" },
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+                            shape = MaterialTheme.shapes.medium,
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                            border = cardBorder()
                         ) {
-                            Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(food.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                     if (food.brand.isNotBlank()) Text(food.brand, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

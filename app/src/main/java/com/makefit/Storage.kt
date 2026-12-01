@@ -16,6 +16,8 @@ class Converters {
     @TypeConverter fun tags(value: String): List<String> = backupJson.decodeFromString(value)
     @TypeConverter fun items(value: List<WorkoutItem>): String = backupJson.encodeToString(value)
     @TypeConverter fun items(value: String): List<WorkoutItem> = backupJson.decodeFromString(value)
+    @TypeConverter fun hourlySteps(value: Map<Int, Long>): String = backupJson.encodeToString(value)
+    @TypeConverter fun hourlySteps(value: String): Map<Int, Long> = backupJson.decodeFromString(value)
 }
 @Dao
 interface FitDao {
@@ -67,7 +69,7 @@ interface FitDao {
     @Query("SELECT * FROM weights") suspend fun allWeights(): List<Weight>
     @Query("SELECT * FROM profile WHERE id = 1") suspend fun currentProfile(): Profile?
 }
-@Database(entities = [Food::class, MealEntry::class, Exercise::class, Routine::class, Session::class, Weight::class, Profile::class, SavedMeal::class, DailySteps::class, StepCheckpoint::class], version = 6, exportSchema = true)
+@Database(entities = [Food::class, MealEntry::class, Exercise::class, Routine::class, Session::class, Weight::class, Profile::class, SavedMeal::class, DailySteps::class, StepCheckpoint::class], version = 8, exportSchema = true)
 @TypeConverters(Converters::class)
 abstract class FitDatabase : RoomDatabase() {
     abstract fun dao(): FitDao
@@ -75,8 +77,18 @@ abstract class FitDatabase : RoomDatabase() {
         @Volatile private var instance: FitDatabase? = null
         fun get(context: android.content.Context): FitDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, FitDatabase::class.java, "make-fit.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(*ALL_MIGRATIONS)
                 .build().also { instance = it }
+        }
+        val MIGRATION_7_8 = object : androidx.room.migration.Migration(7, 8) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE profile ADD COLUMN stepTarget INTEGER")
+            }
+        }
+        val MIGRATION_6_7 = object : androidx.room.migration.Migration(6, 7) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE daily_steps ADD COLUMN hourly TEXT NOT NULL DEFAULT '{}'")
+            }
         }
         val MIGRATION_5_6 = object : androidx.room.migration.Migration(5, 6) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
@@ -106,6 +118,7 @@ abstract class FitDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE foods ADD COLUMN description TEXT NOT NULL DEFAULT ''")
             }
         }
+        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
     }
 }
 
@@ -131,11 +144,17 @@ class Repository(val db: FitDatabase) {
             backup.sessions.forEach { dao.session(it) }; backup.weights.forEach { dao.weight(it) }; dao.profile(backup.profile)
         }
     }
-    suspend fun recordSteps(counter: Long, boot: Int, date: String) = db.withTransaction {
+    suspend fun recordSteps(counter: Long, boot: Int, date: String, hour: Int? = null) = db.withTransaction {
         java.time.LocalDate.parse(date)
+        require(hour == null || hour in 0..23) { "Step hour must be between 0 and 23." }
         val delta = stepDelta(dao.checkpoint(), counter, boot)
-        val current = dao.dailySteps(date)?.count ?: 0L
-        dao.steps(DailySteps(date, Math.addExact(current, delta)))
+        val existing = dao.dailySteps(date)
+        val current = existing?.count ?: 0L
+        val nextHourly = if (hour != null) {
+            val hourly = existing?.hourly ?: emptyMap()
+            hourly + (hour to Math.addExact(hourly[hour] ?: 0L, delta))
+        } else existing?.hourly ?: emptyMap()
+        dao.steps(DailySteps(date, Math.addExact(current, delta), nextHourly))
         dao.checkpoint(StepCheckpoint(counter = counter, boot = boot))
     }
     suspend fun saveWeight(weight: Weight, unit: WeightUnit) = db.withTransaction {

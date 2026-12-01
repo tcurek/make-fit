@@ -2,6 +2,7 @@ package com.makefit
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -144,21 +145,20 @@ import java.time.LocalDate
     var portion by remember { mutableStateOf<MealEntry?>(null) }
     val entries = state.entries.filter { it.date == date.toString() }
     PageHeader("Your meals", "Choose a meal below to log what you ate.")
-    ActionRow {
-        FilledTonalButton(onClick = { create = true }) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        FilledTonalButton(onClick = { create = true }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
             Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(6.dp))
             Text("Food")
         }
-        Spacer(Modifier.width(8.dp))
-        FilledTonalButton(onClick = { createMeal = true }) {
+        FilledTonalButton(onClick = { createMeal = true }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
             Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(6.dp))
             Text("Meal")
         }
     }
-    OutlinedButton(onClick = openLibrary, modifier = Modifier.fillMaxWidth()) {
-        Icon(Icons.Outlined.MenuBook, contentDescription = null)
+    OutlinedButton(onClick = openLibrary, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Icon(Icons.AutoMirrored.Outlined.MenuBook, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text("Food & meal library")
         Spacer(Modifier.weight(1f))
@@ -167,11 +167,17 @@ import java.time.LocalDate
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     meals.forEach { meal ->
         val items = entries.filter { it.meal == meal }
-        Card(onClick = { viewingMeal = meal }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "View $meal details" }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Card(
+            onClick = { viewingMeal = meal },
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "View $meal details" },
+            shape = MaterialTheme.shapes.medium,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            border = cardBorder()
+        ) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             MealTimeIcon(meal)
                             Text(meal, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                         }
@@ -183,10 +189,19 @@ import java.time.LocalDate
                         Text("Add")
                     }
                 }
-                NutritionText(items.totals())
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("View details", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(Modifier.weight(1f)) {
+                        NutritionText(items.totals())
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("View details", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        Icon(Icons.Outlined.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                    }
                 }
             }
         }

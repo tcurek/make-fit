@@ -30,7 +30,7 @@ class StorageTest {
                 old.execSQL("""INSERT INTO foods (id, name, brand, basisUnit, basisQuantity, nutrition, servings, archived)
                     VALUES ('egg', 'Egg', '', 'egg', 1, '{"calories":72,"protein":6,"carbs":0.4,"fat":5}', '[]', 0)""")
             }
-            migration.runMigrationsAndValidate(name, 6, true, FitDatabase.MIGRATION_1_2, FitDatabase.MIGRATION_2_3, FitDatabase.MIGRATION_3_4, FitDatabase.MIGRATION_4_5, FitDatabase.MIGRATION_5_6).use { migrated ->
+            migration.runMigrationsAndValidate(name, 8, true, *FitDatabase.ALL_MIGRATIONS).use { migrated ->
                 migrated.query("SELECT name, description, basisQuantity, tags, photos FROM foods WHERE id = 'egg'").use {
                     assertTrue(it.moveToFirst()); assertEquals("Egg", it.getString(0))
                     assertEquals("", it.getString(1)); assertEquals(1.0, it.getDouble(2), 0.0)
@@ -47,13 +47,66 @@ class StorageTest {
             migration.createDatabase(name, 5).use { old ->
                 old.execSQL("INSERT INTO weights (date, kg, note) VALUES ('2026-01-01', 75, 'Keep me')")
             }
-            migration.runMigrationsAndValidate(name, 6, true, FitDatabase.MIGRATION_5_6).use { migrated ->
+            migration.runMigrationsAndValidate(name, 8, true, FitDatabase.MIGRATION_5_6, FitDatabase.MIGRATION_6_7, FitDatabase.MIGRATION_7_8).use { migrated ->
                 migrated.query("SELECT kg, note FROM weights").use {
                     assertTrue(it.moveToFirst()); assertEquals(75.0, it.getDouble(0), 0.0); assertEquals("Keep me", it.getString(1))
                 }
                 migrated.query("SELECT * FROM daily_steps").use { assertEquals(0, it.count) }
             }
         } finally { context.deleteDatabase(name) }
+    }
+    @Test fun hourlyStepMigrationPreservesExistingDailySteps() {
+        val name = "hourly-steps-migration-test"
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        context.deleteDatabase(name)
+        try {
+            migration.createDatabase(name, 6).use { old ->
+                old.execSQL("INSERT INTO daily_steps (date, count) VALUES ('2026-01-01', 1234)")
+            }
+            migration.runMigrationsAndValidate(name, 8, true, FitDatabase.MIGRATION_6_7, FitDatabase.MIGRATION_7_8).use { migrated ->
+                migrated.query("SELECT date, count, hourly FROM daily_steps WHERE date = '2026-01-01'").use {
+                    assertTrue(it.moveToFirst())
+                    assertEquals("2026-01-01", it.getString(0))
+                    assertEquals(1234L, it.getLong(1))
+                    assertEquals("{}", it.getString(2))
+                }
+            }
+        } finally { context.deleteDatabase(name) }
+    }
+    @Test fun profileStepTargetMigrationPreservesExistingProfile() {
+        val name = "profile-step-target-migration-test"
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        context.deleteDatabase(name)
+        try {
+            migration.createDatabase(name, 7).use { old ->
+                old.execSQL("INSERT INTO profile (id, name, weightTarget, calories, protein, carbs, fat, weeklySessions, weightUnit) VALUES (1, 'Sam', 70.0, 2000.0, 150.0, 200.0, 60.0, 4, 'Kg')")
+            }
+            migration.runMigrationsAndValidate(name, 8, true, FitDatabase.MIGRATION_7_8).use { migrated ->
+                migrated.query("SELECT name, calories, stepTarget FROM profile WHERE id = 1").use {
+                    assertTrue(it.moveToFirst())
+                    assertEquals("Sam", it.getString(0))
+                    assertEquals(2000.0, it.getDouble(1), 0.0)
+                    assertTrue(it.isNull(2))
+                }
+            }
+        } finally { context.deleteDatabase(name) }
+    }
+    @Test fun hourlyStepsAccumulateByHourAndPersistThroughRestore() = runTest {
+        repo.recordSteps(1000, 1, "2026-01-01", hour = 8)
+        repo.recordSteps(1120, 1, "2026-01-01", hour = 8)
+        repo.recordSteps(1320, 1, "2026-01-01", hour = 9)
+        repo.recordSteps(1350, 1, "2026-01-01", hour = 8)
+        repo.recordSteps(1400, 1, "2026-01-02", hour = 7)
+        val snapshot = repo.snapshot()
+        assertEquals(
+            listOf(
+                DailySteps("2026-01-01", 350, mapOf(8 to 150L, 9 to 200L)),
+                DailySteps("2026-01-02", 50, mapOf(7 to 50L))
+            ),
+            snapshot.steps.sortedBy { it.date }
+        )
+        repo.restore(snapshot)
+        assertEquals(snapshot.steps.sortedBy { it.date }, repo.snapshot().steps.sortedBy { it.date })
     }
     @Test fun dailyStepsPersistAcrossDaysRestartsAndReboots() = runTest {
         repo.recordSteps(1000, 1, "2026-01-01")
@@ -185,5 +238,35 @@ class StorageTest {
         db.openHelper.writableDatabase.execSQL("CREATE TRIGGER reject_restore BEFORE INSERT ON foods WHEN NEW.name = 'Reject' BEGIN SELECT RAISE(ABORT, 'Injected disk failure'); END")
         try { repo.restore(Backup(foods = listOf(Food(name = "Reject")))); fail("Expected failure") } catch (_: android.database.sqlite.SQLiteException) { }
         assertEquals(original, repo.snapshot())
+    }
+    @Test fun editingLibraryFoodsMealsExercisesAndRoutinesLeavesLoggedHistoryUnchanged() = runTest {
+        val day = LocalDate.of(2026, 2, 10)
+        val oats = Food(name = "Oats", nutrition = Nutrition(400.0, 10.0, 60.0, 8.0))
+        val meal = SavedMeal(name = "Morning oats", foods = listOf(MealFood(oats, 50.0, "g")))
+        val foodEntry = oats.log(day, "Breakfast", 100.0, "g")
+        val mealEntry = meal.log(day, "Lunch", 1.0)
+        val exercise = Exercise(name = "Bench press", description = "Barbell")
+        val routine = Routine(name = "Push day", items = listOf(exercise.planned()))
+        repo.dao.food(oats)
+        repo.dao.savedMeal(meal)
+        repo.saveEntry(foodEntry)
+        repo.saveEntry(mealEntry)
+        repo.dao.exercise(exercise)
+        repo.dao.routine(routine)
+        repo.startRoutine(routine, day)
+
+        // Update every library item after logging.
+        val updatedOats = oats.copy(name = "Protein oats", nutrition = Nutrition(800.0, 40.0, 90.0, 20.0))
+        repo.dao.food(updatedOats)
+        repo.dao.savedMeal(meal.copy(name = "Updated oats", foods = listOf(MealFood(updatedOats, 100.0, "g"))))
+        val updatedExercise = exercise.copy(name = "Incline press", description = "Dumbbell")
+        repo.dao.exercise(updatedExercise)
+        repo.dao.routine(routine.copy(name = "New push", items = listOf(updatedExercise.planned())))
+
+        val snapshot = repo.snapshot()
+        assertEquals(foodEntry, snapshot.entries.first { it.id == foodEntry.id })
+        assertEquals(mealEntry, snapshot.entries.first { it.id == mealEntry.id })
+        assertEquals("Bench press", snapshot.sessions.single().items.single().name)
+        assertEquals("Barbell", snapshot.sessions.single().items.single().description)
     }
 }

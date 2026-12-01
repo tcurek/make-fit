@@ -47,16 +47,29 @@ fun ExerciseLibraryScreen(state: Backup, repo: Repository, back: () -> Unit) {
                 Text(if (query.isBlank()) "Your library is empty. Create an exercise to get started." else "No matching exercises.")
             }
             items(exercises, key = { it.id }) { exercise ->
-                Section(exercise.name) {
-                    Text((listOf(exercise.type.name) + exercise.tags).joinToString(" · "))
-                    if (exercise.description.isNotBlank()) Text(exercise.description)
-                    ActionRow {
-                        TextButton(onClick = { editExercise = exercise }) { Text("Edit ${exercise.name}") }
-                        TextButton(onClick = {
+                Section(
+                    exercise.name,
+                    headerAction = {
+                        StatusPill(
+                            exercise.type.name,
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    }
+                ) {
+                    if (exercise.tags.isNotEmpty()) {
+                        Text(exercise.tags.joinToString(" · "), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    }
+                    if (exercise.description.isNotBlank()) {
+                        Text(exercise.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    CardFooterActions {
+                        CardActionButton("Edit ${exercise.name}", onClick = { editExercise = exercise })
+                        CardActionButton("Delete exercise", onClick = {
                             deletion = DeleteRequest(exercise.name, "Delete this exercise from your library? Existing routines and logged workouts will be kept.") {
                                 repo.dao.deleteExercise(exercise.id)
                             }
-                        }) { Text("Delete exercise") }
+                        }, destructive = true)
                     }
                 }
             }

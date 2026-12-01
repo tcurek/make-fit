@@ -223,13 +223,15 @@ data class Weight(@PrimaryKey val date: String, val kg: Double, val note: String
 }
 @Serializable @Entity(tableName = "profile")
 data class Profile(@PrimaryKey val id: Int = 1, val name: String = "", val weightTarget: Double? = null, val calories: Double? = null, val protein: Double? = null, val carbs: Double? = null, val fat: Double? = null, val weeklySessions: Int? = null,
-    @androidx.room.ColumnInfo(defaultValue = "'Kg'") val weightUnit: WeightUnit = WeightUnit.Kg
+    @androidx.room.ColumnInfo(defaultValue = "'Kg'") val weightUnit: WeightUnit = WeightUnit.Kg,
+    val stepTarget: Int? = null
 ) {
     fun validate() {
         require(id == 1); require(name.length <= 200)
         require(weightTarget == null || weightTarget.isFinite() && weightTarget > 0)
         listOf(calories, protein, carbs, fat).forEach { require(it == null || it.isFinite() && it >= 0) }
         require(weeklySessions == null || weeklySessions >= 0)
+        require(stepTarget == null || stepTarget > 0) { "Daily target steps must be positive." }
     }
 }
 @Serializable data class Backup(
@@ -262,7 +264,17 @@ data class Profile(@PrimaryKey val id: Int = 1, val name: String = "", val weigh
         routines.forEach { requireName(it.name); require(it.items.isNotEmpty()); ids(it.items.map { i -> i.id }); it.items.forEach { i -> i.validate(); require(!i.completed) { "Routine templates cannot be completed." } } }
         sessions.forEach { LocalDate.parse(it.date); requireName(it.name); ids(it.items.map { i -> i.id }); it.items.forEach { i -> i.validate() } }
         weights.forEach { LocalDate.parse(it.date); require(it.kg.isFinite() && it.kg > 0) { "Weight must be positive." } }
-        ids(steps.map { it.date }); steps.forEach { LocalDate.parse(it.date); require(it.count >= 0) { "Steps must be nonnegative." } }
+        ids(steps.map { it.date }); steps.forEach {
+            LocalDate.parse(it.date)
+            require(it.count >= 0) { "Steps must be nonnegative." }
+            var hourlyTotal = 0L
+            it.hourly.forEach { (hour, count) ->
+                require(hour in 0..23) { "Step hour must be between 0 and 23." }
+                require(count >= 0) { "Hourly steps must be nonnegative." }
+                require(count <= it.count - hourlyTotal) { "Hourly steps cannot exceed the daily total." }
+                hourlyTotal += count
+            }
+        }
         profile.validate()
     }
     fun summary() = "${foods.size} foods, ${savedMeals.size} saved meals, ${entries.size} meal entries, ${exercises.size} exercises, ${routines.size} routines, ${sessions.size} sessions, ${weights.size} weights, ${steps.size} daily step totals and profile targets."

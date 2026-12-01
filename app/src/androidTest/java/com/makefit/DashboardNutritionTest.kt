@@ -145,4 +145,13 @@ class DashboardNutritionTest {
         compose.onNodeWithText("Log food to see your macro split.").assertExists()
         compose.onAllNodesWithText("0%").assertCountEquals(3)
     }
+
+    @Test fun daySectionsShowIcons() {
+        compose.setContent {
+            MaterialTheme { ScreenColumn { DayScreen(Backup(), LocalDate.of(2024, 2, 28), {}, {}, {}) } }
+        }
+        listOf("Quick log", "Calories", "Macros", "Steps", "Exercises", "Body weight").forEach { title ->
+            compose.onNodeWithTag("section-icon-$title", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        }
+    }
 }

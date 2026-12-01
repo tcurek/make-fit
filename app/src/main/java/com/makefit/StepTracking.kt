@@ -47,8 +47,9 @@ object StepTracking {
 }
 
 class StepTrackingService : Service(), SensorEventListener {
+    private data class StepReading(val counter: Long, val date: String, val hour: Int)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val readings = Channel<Pair<Long, String>>(Channel.UNLIMITED)
+    private val readings = Channel<StepReading>(Channel.UNLIMITED)
     private lateinit var sensors: SensorManager
     private var registered = false
     override fun onBind(intent: Intent?) = null
@@ -63,7 +64,7 @@ class StepTrackingService : Service(), SensorEventListener {
             manager.createNotificationChannel(NotificationChannel("steps", "Step tracking", NotificationManager.IMPORTANCE_LOW))
             val open = PendingIntent.getActivity(this, 301, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val notification = NotificationCompat.Builder(this, "steps").setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle("Make Fit step tracking").setContentText("Counting your daily steps · open Make Fit to pause")
+                .setContentTitle("Make Fit step tracking").setContentText("Counting your daily steps · manage in Profile")
                 .setContentIntent(open).setOngoing(true).setSilent(true).build()
             if (Build.VERSION.SDK_INT >= 34) startForeground(302, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH)
             else startForeground(302, notification)
@@ -80,8 +81,10 @@ class StepTrackingService : Service(), SensorEventListener {
                         val sensor = sensors.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
                         check(sensor != null && sensors.registerListener(this@StepTrackingService, sensor, SensorManager.SENSOR_DELAY_NORMAL, 0)) { "This phone could not start its step sensor." }
                         val boot = Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, 0)
-                        for ((counter, date) in readings) {
-                            if (StepTracking.enabled(this@StepTrackingService)) repository.recordSteps(counter, boot, date)
+                        for (reading in readings) {
+                            if (StepTracking.enabled(this@StepTrackingService)) {
+                                repository.recordSteps(reading.counter, boot, reading.date, reading.hour)
+                            }
                         }
                     } catch (e: CancellationException) { throw e }
                     catch (_: Exception) {
@@ -102,8 +105,8 @@ class StepTrackingService : Service(), SensorEventListener {
         if (!value.isFinite() || value < 0) return
         // Use measurement time, not delivery time, when the phone batches events.
         val time = System.currentTimeMillis() - (SystemClock.elapsedRealtimeNanos() - event.timestamp) / 1_000_000
-        val date = Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).toLocalDate().toString()
-        readings.trySend(value.toLong() to date)
+        val zoned = Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault())
+        readings.trySend(StepReading(value.toLong(), zoned.toLocalDate().toString(), zoned.hour))
     }
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
     override fun onDestroy() {

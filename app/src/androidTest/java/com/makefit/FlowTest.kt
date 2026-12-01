@@ -15,7 +15,7 @@ class FlowTest {
     @get:Rule val compose = createEmptyComposeRule()
     private lateinit var scenario: ActivityScenario<MainActivity>
     @Before fun setup() {
-        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), FitDatabase::class.java, "make-fit.db").addMigrations(FitDatabase.MIGRATION_1_2, FitDatabase.MIGRATION_2_3, FitDatabase.MIGRATION_3_4, FitDatabase.MIGRATION_4_5).build()
+        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), FitDatabase::class.java, "make-fit.db").addMigrations(*FitDatabase.ALL_MIGRATIONS).build()
         runBlocking { db.clearAllTables() }; db.close()
         scenario = ActivityScenario.launch(MainActivity::class.java)
         compose.waitUntil(10000) { compose.onAllNodesWithText("Your day, at a glance").fetchSemanticsNodes().isNotEmpty() }
@@ -97,7 +97,7 @@ class FlowTest {
     @Test fun libraryHasItsOwnSearchableScrollableViewAndReturnsToMeals() {
         scenario.close()
         val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), FitDatabase::class.java, "make-fit.db")
-            .addMigrations(FitDatabase.MIGRATION_1_2, FitDatabase.MIGRATION_2_3, FitDatabase.MIGRATION_3_4, FitDatabase.MIGRATION_4_5).build()
+            .addMigrations(*FitDatabase.ALL_MIGRATIONS).build()
         runBlocking {
             repeat(40) { db.dao().food(Food(name = "Library food ${it.toString().padStart(2, '0')}")) }
         }
@@ -127,7 +127,7 @@ class FlowTest {
     @Test fun mealPickerShowsPeriodRecentsThenSearchesNamesAndTagsAsYouType() {
         scenario.close()
         val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), FitDatabase::class.java, "make-fit.db")
-            .addMigrations(FitDatabase.MIGRATION_1_2, FitDatabase.MIGRATION_2_3, FitDatabase.MIGRATION_3_4, FitDatabase.MIGRATION_4_5).build()
+            .addMigrations(*FitDatabase.ALL_MIGRATIONS).build()
         val oats = Food(name = "Oats")
         val rice = Food(name = "Rice", tags = listOf("Quick"))
         runBlocking {
@@ -171,7 +171,7 @@ class FlowTest {
         closeMeal()
         runBlocking {
             val verify = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), FitDatabase::class.java, "make-fit.db")
-                .addMigrations(FitDatabase.MIGRATION_1_2, FitDatabase.MIGRATION_2_3, FitDatabase.MIGRATION_3_4, FitDatabase.MIGRATION_4_5).build()
+                .addMigrations(*FitDatabase.ALL_MIGRATIONS).build()
             try {
                 Assert.assertEquals("Lunch", verify.dao().allEntries().single { it.date == java.time.LocalDate.now().toString() }.meal)
             } finally { verify.close() }
@@ -181,7 +181,7 @@ class FlowTest {
     @Test fun mealCardsSummarizeEntriesAndOpenLiveDetails() {
         scenario.close()
         val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), FitDatabase::class.java, "make-fit.db")
-            .addMigrations(FitDatabase.MIGRATION_1_2, FitDatabase.MIGRATION_2_3, FitDatabase.MIGRATION_3_4, FitDatabase.MIGRATION_4_5).build()
+            .addMigrations(*FitDatabase.ALL_MIGRATIONS).build()
         val oats = Food(name = "Summary oats", nutrition = Nutrition(400.0, 10.0, 60.0, 8.0))
         val bowl = SavedMeal(name = "Summary bowl", foods = listOf(MealFood(oats, 50.0, "g")))
         runBlocking {
@@ -216,7 +216,7 @@ class FlowTest {
     @Test fun createMealSearchAndLogHalfWithIngredientAmounts() {
         scenario.close()
         val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), FitDatabase::class.java, "make-fit.db")
-            .addMigrations(FitDatabase.MIGRATION_1_2, FitDatabase.MIGRATION_2_3, FitDatabase.MIGRATION_3_4, FitDatabase.MIGRATION_4_5).build()
+            .addMigrations(*FitDatabase.ALL_MIGRATIONS).build()
         runBlocking {
             db.dao().food(Food(name = "Oats", nutrition = Nutrition(400.0)))
             db.dao().food(Food(name = "Milk", basisUnit = "ml", nutrition = Nutrition(50.0)))
@@ -360,7 +360,7 @@ class FlowTest {
     @Test fun exerciseLibraryHasItsOwnSearchableScrollableView() {
         scenario.close()
         val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), FitDatabase::class.java, "make-fit.db")
-            .addMigrations(FitDatabase.MIGRATION_1_2, FitDatabase.MIGRATION_2_3, FitDatabase.MIGRATION_3_4, FitDatabase.MIGRATION_4_5).build()
+            .addMigrations(*FitDatabase.ALL_MIGRATIONS).build()
         runBlocking {
             repeat(40) { db.dao().exercise(Exercise(name = "Library exercise ${it.toString().padStart(2, '0')}", tags = listOf("Tag$it"))) }
         }

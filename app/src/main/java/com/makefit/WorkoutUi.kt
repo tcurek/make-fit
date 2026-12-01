@@ -3,7 +3,16 @@ package com.makefit
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -78,20 +87,39 @@ import androidx.compose.ui.unit.dp
         items.forEachIndexed { index, item ->
             Section("${index + 1}. ${item.name}") {
                 ItemSummary(item)
-                ActionRow {
-                    TextButton(onClick = { editing = item.id }) { Text("Edit sets / targets") }
-                    if (!routine) TextButton(onClick = { items = items.map { if (it.id == item.id) it.copy(completed = !it.completed) else it } }) { Text(if (item.completed) "Mark planned" else "Mark complete") }
-                    TextButton(onClick = { items = items.filterNot { it.id == item.id } }) { Text("Remove exercise") }
-                    if (index > 0) TextButton(onClick = { items = items.toMutableList().apply { add(index - 1, removeAt(index)) } }) { Text("Move up") }
-                    if (index < items.lastIndex) TextButton(onClick = { items = items.toMutableList().apply { add(index + 1, removeAt(index)) } }) { Text("Move down") }
+                CardFooterActions {
+                    CardActionButton("Edit sets / targets", onClick = { editing = item.id })
+                    if (!routine) CardActionButton(
+                        if (item.completed) "Mark planned" else "Mark complete",
+                        onClick = { items = items.map { if (it.id == item.id) it.copy(completed = !it.completed) else it } }
+                    )
+                    if (index > 0) CardActionButton("Move up", onClick = { items = items.toMutableList().apply { add(index - 1, removeAt(index)) } })
+                    if (index < items.lastIndex) CardActionButton("Move down", onClick = { items = items.toMutableList().apply { add(index + 1, removeAt(index)) } })
+                    CardActionButton("Remove exercise", onClick = { items = items.filterNot { it.id == item.id } }, destructive = true)
                 }
             }
         }
         Field("Find exercise by name or tag", search, { search = it })
         val matches = exercises.filter { it.name.contains(search, true) || it.tags.any { tag -> tag.contains(search, true) } }
-        TextButton(onClick = { creatingExercise = true }) { Text("Create a new exercise") }
-        if (matches.isEmpty()) Text("No matching exercises. Create one above or try another search.")
-        matches.forEach { exercise -> OutlinedButton(onClick = { items = items + exercise.planned() }) { Text("Add ${exercise.name}") } }
+        FilledTonalButton(onClick = { creatingExercise = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Create a new exercise")
+        }
+        if (matches.isEmpty()) Text("No matching exercises. Create one above or try another search.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            matches.forEach { exercise ->
+                OutlinedButton(
+                    onClick = { items = items + exercise.planned() },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Add ${exercise.name}", modifier = Modifier.weight(1f))
+                }
+            }
+        }
     }
     if (creatingExercise) ExerciseEditor(null, { creatingExercise = false }, { exercise ->
         saveExercise(exercise)
@@ -103,11 +131,27 @@ import androidx.compose.ui.unit.dp
     }
 }
 @Composable fun ItemSummary(item: WorkoutItem) {
-    Text(if (item.completed) "Completed" else "Planned", style = MaterialTheme.typography.labelLarge)
-    if (item.type == ExerciseType.Strength) {
-        item.sets.forEachIndexed { i, set -> Text("Set ${i + 1}: ${set.reps} reps · ${set.load?.let { "${it.pretty()} kg" } ?: "unweighted"}") }
-    } else item.cardio?.let { c ->
-        Text("${c.minutes.pretty()} min" + (c.distance?.let { " · ${it.pretty()} km" } ?: "") + (c.pace?.let { " · ${it.pretty()} min/km" } ?: "") + (c.incline?.let { " · ${it.pretty()}% incline" } ?: ""))
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        StatusPill(
+            text = if (item.completed) "Completed" else "Planned",
+            containerColor = if (item.completed) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = if (item.completed) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (item.type == ExerciseType.Strength) {
+            item.sets.forEachIndexed { i, set ->
+                Text(
+                    "Set ${i + 1}: ${set.reps} reps · ${set.load?.let { "${it.pretty()} kg" } ?: "unweighted"}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        } else item.cardio?.let { c ->
+            Text(
+                "${c.minutes.pretty()} min" + (c.distance?.let { " · ${it.pretty()} km" } ?: "") + (c.pace?.let { " · ${it.pretty()} min/km" } ?: "") + (c.incline?.let { " · ${it.pretty()}% incline" } ?: ""),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 @Composable fun WorkoutsScreen(state: Backup, date: LocalDate, repo: Repository, notify: (suspend () -> Unit) -> Unit, openLibrary: () -> Unit) {
@@ -119,42 +163,88 @@ import androidx.compose.ui.unit.dp
     var session by remember { mutableStateOf<Session?>(null) }
     var repeatPicker by remember { mutableStateOf(false) }
     PageHeader("Workouts", "Log a session or start with a familiar routine.")
-    OutlinedButton(onClick = openLibrary, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Exercise library") }
-    TextButton(onClick = { exerciseEditor = true }) { Text("Create exercise") }
-    Section("Daily sessions") {
-        ActionRow {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        FilledTonalButton(onClick = { exerciseEditor = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Create exercise")
+        }
+        OutlinedButton(onClick = openLibrary, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Icon(Icons.AutoMirrored.Outlined.MenuBook, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Exercise library")
+            Spacer(Modifier.weight(1f))
+            Icon(Icons.Outlined.ChevronRight, contentDescription = null)
+        }
+    }
+    Section("Daily sessions", icon = Icons.Outlined.FitnessCenter, iconTint = MaterialTheme.colorScheme.secondary) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(onClick = { session = null; sessionEditor = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("New session") }
-            TextButton(onClick = { repeatPicker = true }) { Text("Repeat a previous session") }
+            OutlinedButton(onClick = { repeatPicker = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Repeat a previous session") }
         }
         val sessions = state.sessions.filter { it.date == date.toString() }
-        if (sessions.isEmpty()) Text("No sessions yet. Start a routine or create a session.")
+        if (sessions.isEmpty()) Text("No sessions yet. Start a routine or create a session.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         sessions.forEach { s ->
-            Text(s.name, style = MaterialTheme.typography.titleMedium)
-            Text(if (s.completed) "Session complete" else "${s.items.count { it.completed }} of ${s.items.size} exercises completed")
-            s.items.forEach { item ->
-                Text(item.name); ItemSummary(item)
-                TextButton(onClick = { notify { repo.dao.session(s.copy(items = s.items.map { if (it.id == item.id) it.copy(completed = !it.completed) else it })) } }) { Text(if (item.completed) "Mark ${item.name} planned" else "Complete ${item.name}") }
-            }
-            ActionRow {
-                TextButton(onClick = { session = s; sessionEditor = true }) { Text("Edit session") }
-                TextButton(onClick = { notify { repo.dao.session(s.repeated(date)) } }) { Text("Repeat session") }
-                TextButton(onClick = {
-                    deletion = DeleteRequest(s.name, "Delete this workout session and its logged exercises? Routines and your exercise library will be kept.") { repo.dao.deleteSession(s.id) }
-                }) { Text("Delete session") }
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = subtleBorder()
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(s.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        StatusPill(
+                            text = if (s.completed) "Session complete" else "${s.items.count { it.completed }} of ${s.items.size} exercises completed",
+                            containerColor = if (s.completed) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = if (s.completed) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    s.items.forEachIndexed { index, item ->
+                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(item.name, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                            ItemSummary(item)
+                            FilledTonalButton(
+                                onClick = { notify { repo.dao.session(s.copy(items = s.items.map { if (it.id == item.id) it.copy(completed = !it.completed) else it })) } },
+                                modifier = Modifier.heightIn(min = 40.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                            ) {
+                                Text(if (item.completed) "Mark ${item.name} planned" else "Complete ${item.name}")
+                            }
+                        }
+                    }
+                    CardFooterActions {
+                        CardActionButton("Edit session", onClick = { session = s; sessionEditor = true })
+                        CardActionButton("Repeat session", onClick = { notify { repo.dao.session(s.repeated(date)) } })
+                        CardActionButton("Delete session", onClick = {
+                            deletion = DeleteRequest(s.name, "Delete this workout session and its logged exercises? Routines and your exercise library will be kept.") { repo.dao.deleteSession(s.id) }
+                        }, destructive = true)
+                    }
+                }
             }
         }
     }
-    Section("Routines") {
-        Button(onClick = { routine = null; routineEditor = true }) { Text("Create routine") }
-        if (state.routines.isEmpty()) Text("Save exercises and defaults as a reusable routine.")
+    Section("Routines", icon = Icons.Outlined.Repeat, iconTint = MaterialTheme.colorScheme.primary) {
+        Button(onClick = { routine = null; routineEditor = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Create routine") }
+        if (state.routines.isEmpty()) Text("Save exercises and defaults as a reusable routine.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         state.routines.forEach { r ->
-            Text("${r.name} · ${r.items.size} exercises")
-            ActionRow {
-                Button(onClick = { notify { repo.startRoutine(r, date) } }) { Text("Start ${r.name}") }
-                TextButton(onClick = { routine = r; routineEditor = true }) { Text("Edit routine") }
-                TextButton(onClick = {
-                    deletion = DeleteRequest(r.name, "Delete this routine? Previously logged workouts and your exercise library will be kept.") { repo.dao.deleteRoutine(r.id) }
-                }) { Text("Delete routine") }
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                border = subtleBorder()
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("${r.name} · ${r.items.size} exercises", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                    CardFooterActions {
+                        Button(onClick = { notify { repo.startRoutine(r, date) } }, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) { Text("Start ${r.name}") }
+                        CardActionButton("Edit routine", onClick = { routine = r; routineEditor = true })
+                        CardActionButton("Delete routine", onClick = {
+                            deletion = DeleteRequest(r.name, "Delete this routine? Previously logged workouts and your exercise library will be kept.") { repo.dao.deleteRoutine(r.id) }
+                        }, destructive = true)
+                    }
+                }
             }
         }
     }

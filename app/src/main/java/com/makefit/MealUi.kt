@@ -3,8 +3,10 @@ package com.makefit
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.LocalCafe
 import androidx.compose.material.icons.outlined.LunchDining
 import androidx.compose.material.icons.outlined.DinnerDining
@@ -60,8 +62,29 @@ internal fun mealTimeIcon(meal: String): ImageVector = when (meal) {
 }
 
 @Composable
+internal fun mealTimeColor(meal: String): Color = when (meal) {
+    "Breakfast" -> MaterialTheme.colorScheme.tertiary
+    "Lunch" -> MaterialTheme.colorScheme.primary
+    "Dinner" -> MaterialTheme.colorScheme.secondary
+    "Snack" -> MaterialTheme.colorScheme.primary
+    else -> MaterialTheme.colorScheme.primary
+}
+
+@Composable
+internal fun mealTimeBadgeColors(meal: String): Pair<Color, Color> = when (meal) {
+    "Breakfast" -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+    "Lunch" -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+    "Dinner" -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+    "Snack" -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+    else -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
+}
+
+@Composable
 fun MealTimeIcon(meal: String) {
-    Icon(mealTimeIcon(meal), contentDescription = null, modifier = Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+    val tint = mealTimeColor(meal)
+    Surface(shape = RoundedCornerShape(10.dp), color = tint.copy(alpha = 0.14f)) {
+        Icon(mealTimeIcon(meal), contentDescription = null, modifier = Modifier.padding(6.dp).size(20.dp), tint = tint)
+    }
 }
 
 @Composable
@@ -73,44 +96,82 @@ fun MealDetailsPane(
         DialogSystemBars()
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = dismiss) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Close meal details") }
-                    Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            MealTimeIcon(meal)
-                            Text(meal, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                    Column {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = dismiss) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Close meal details") }
+                            Column(Modifier.weight(1f).padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    MealTimeIcon(meal)
+                                    Text(meal, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                                }
+                                Text(date.toString(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            FilledTonalButton(onClick = add) { Text("Add food") }
                         }
-                        Text(date.toString(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
                     }
-                    FilledTonalButton(onClick = add) { Text("Add food") }
                 }
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(20.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     item {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(mealEntryCount(entries), style = MaterialTheme.typography.titleMedium)
-                            NutritionText(entries.totals())
+                        Card(
+                            Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.medium,
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)),
+                            border = cardBorder()
+                        ) {
+                            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(mealEntryCount(entries), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                                NutritionText(entries.totals())
+                            }
                         }
                     }
                     if (entries.isEmpty()) item {
-                        Text("Nothing here yet. Add a food or saved meal to get started.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Card(
+                            Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.medium,
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                            border = cardBorder()
+                        ) {
+                            Text(
+                                "Nothing here yet. Add a food or saved meal to get started.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(20.dp)
+                            )
+                        }
                     }
                     items(entries, key = { it.id }) { entry ->
-                        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("${entry.foodName} • ${entry.quantity.pretty()} ${entry.unit}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                NutritionText(entry.nutrition)
-                                if (entry.foods.isNotEmpty()) {
-                                    HorizontalDivider()
-                                    Text("Food amounts eaten", style = MaterialTheme.typography.labelLarge)
-                                    MealFoodBreakdown(entry.foods, entry.quantity)
+                        Card(
+                            Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.medium,
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                            border = cardBorder()
+                        ) {
+                            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("${entry.foodName} • ${entry.quantity.pretty()} ${entry.unit}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    NutritionText(entry.nutrition)
                                 }
-                                ActionRow {
-                                    TextButton(onClick = { edit(entry) }) { Text("Edit portion") }
-                                    TextButton(onClick = { duplicate(entry) }) { Text("Duplicate") }
-                                    TextButton(onClick = { delete(entry) }) { Text("Delete entry") }
+                                if (entry.foods.isNotEmpty()) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Row(
+                                            Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text("Food amounts eaten", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            StatusPill("${entry.foods.size} ${if (entry.foods.size == 1) "food" else "foods"}")
+                                        }
+                                        MealFoodBreakdown(entry.foods, entry.quantity)
+                                    }
+                                }
+                                CardFooterActions {
+                                    CardActionButton("Edit portion", onClick = { edit(entry) })
+                                    CardActionButton("Duplicate", onClick = { duplicate(entry) })
+                                    CardActionButton("Delete entry", onClick = { delete(entry) }, destructive = true)
                                 }
                             }
                         }
@@ -123,9 +184,50 @@ fun MealDetailsPane(
 
 @Composable
 fun MealFoodBreakdown(foods: List<MealFood>, scale: Double = 1.0) {
-    foods.forEach { item ->
-        Text("${item.food.name} · ${(item.quantity * scale).pretty()} ${item.unit}", style = MaterialTheme.typography.bodyMedium)
-        NutritionText(item.nutrition() * scale)
+    if (foods.isEmpty()) return
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = subtleBorder()
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            foods.forEachIndexed { index, item ->
+                if (index > 0) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+                }
+                val nutrition = item.nutrition() * scale
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "${item.food.name} · ${(item.quantity * scale).pretty()} ${item.unit}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            "${nutrition.calories.pretty()} cal",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Text(
+                        "P ${nutrition.protein.pretty()} g • C ${nutrition.carbs.pretty()} g • F ${nutrition.fat.pretty()} g",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -147,27 +249,81 @@ fun SavedMealEditor(meal: SavedMeal?, foods: List<Food>, dismiss: () -> Unit, sa
         value.validate(); save(value)
     }) {
         Field("Meal name", name, { name = it }, capitalizeFirst = true)
-        Text("Food amounts below make 1 meal. Log a whole meal or a fraction of it.")
-        if (items.isNotEmpty()) NutritionText(items.fold(Nutrition()) { total, item -> total + item.nutrition() })
-        items.forEachIndexed { index, item ->
-            HorizontalDivider()
-            Text("${item.food.name} · ${item.quantity.pretty()} ${item.unit}")
-            NutritionText(item.nutrition())
-            ActionRow {
-                TextButton(onClick = {
-                    selected = item.food; editing = index; quantity = item.quantity.toString(); unit = item.unit; error = null
-                }) { Text("Edit amount") }
-                TextButton(onClick = { update(items.filterIndexed { i, _ -> i != index }); selected = null; editing = null }) { Text("Remove food") }
+        Text("Food amounts below make 1 meal. Log a whole meal or a fraction of it.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (items.isNotEmpty()) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                border = subtleBorder()
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Meal total (${items.size} ${if (items.size == 1) "food" else "foods"})", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    NutritionText(items.fold(Nutrition()) { total, item -> total + item.nutrition() })
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items.forEachIndexed { index, item ->
+                    val itemNutrition = item.nutrition()
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        border = subtleBorder()
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "${item.food.name} · ${item.quantity.pretty()} ${item.unit}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    "${itemNutrition.calories.pretty()} cal",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Text(
+                                "P ${itemNutrition.protein.pretty()} g • C ${itemNutrition.carbs.pretty()} g • F ${itemNutrition.fat.pretty()} g",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            CardFooterActions {
+                                CardActionButton("Edit amount", onClick = {
+                                    selected = item.food; editing = index; quantity = item.quantity.toString(); unit = item.unit; error = null
+                                })
+                                CardActionButton("Remove food", onClick = {
+                                    update(items.filterIndexed { i, _ -> i != index }); selected = null; editing = null
+                                }, destructive = true)
+                            }
+                        }
+                    }
+                }
             }
         }
-        HorizontalDivider()
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         if (selected == null) {
             Field("Search foods for this meal", query, { query = it })
             val matches = foods.filter { !it.archived && (it.matches(query) || it.brand.contains(query, true)) }
-            if (matches.isEmpty()) Text("No foods found. Create a food first using + Food.")
-            matches.forEach { food ->
-                OutlinedButton(onClick = { selected = food; editing = null; quantity = food.basisQuantity.toString(); unit = food.basisUnit; error = null }) {
-                    Text("Add ${food.name}")
+            if (matches.isEmpty()) Text("No foods found. Create a food first using + Food.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                matches.forEach { food ->
+                    OutlinedButton(
+                        onClick = { selected = food; editing = null; quantity = food.basisQuantity.toString(); unit = food.basisUnit; error = null },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Add ${food.name}", modifier = Modifier.weight(1f))
+                    }
                 }
             }
         } else {
@@ -182,15 +338,15 @@ fun SavedMealEditor(meal: SavedMeal?, foods: List<Food>, dismiss: () -> Unit, sa
             val preview = runCatching { food.portion(number(quantity, "Quantity", true), unit) }.getOrNull()
             preview?.let { NutritionText(it) }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(onClick = {
                     runCatching {
                         val item = MealFood(food, number(quantity, "Quantity", true), unit).also { it.validate() }
                         update(if (editing == null) items + item else items.mapIndexed { i, old -> if (i == editing) item else old })
                     }.onSuccess { selected = null; editing = null; query = ""; error = null }
                         .onFailure { error = it.message }
-                }) { Text(if (editing == null) "Add food" else "Update amount") }
-                TextButton(onClick = { selected = null; editing = null; error = null }) { Text("Cancel food") }
+                }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(if (editing == null) "Add food" else "Update amount") }
+                OutlinedButton(onClick = { selected = null; editing = null; error = null }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel food") }
             }
         }
     }

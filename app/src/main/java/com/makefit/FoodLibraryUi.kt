@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -34,7 +34,7 @@ import java.time.LocalDate
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = back) { Icon(Icons.Outlined.ArrowBack, contentDescription = "Back to meals") }
+                IconButton(onClick = back) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to meals") }
                 Text("Food & meal library", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
             }
             Field("Search food, meal, brand or tag", query, { query = it })
@@ -60,33 +60,48 @@ import java.time.LocalDate
                 Text(if (query.isBlank()) "Your library is empty. Create a food or meal to get started." else "No matching foods or meals.")
             }
             items(savedMeals, key = { "meal:${it.id}" }, contentType = { "meal" }) { saved ->
-                Section("${saved.name} · Meal") {
+                Section(
+                    "${saved.name} · Meal",
+                    headerAction = {
+                        StatusPill(
+                            "${saved.foods.size} ${if (saved.foods.size == 1) "food" else "foods"}",
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                ) {
                     NutritionText(saved.nutrition())
                     MealFoodBreakdown(saved.foods)
-                    ActionRow {
-                        Button(onClick = { logMeal = saved }) { Text("Log meal") }
-                        TextButton(onClick = { editMeal = saved }) { Text("Edit meal") }
-                        TextButton(onClick = {
+                    CardFooterActions {
+                        Button(onClick = { logMeal = saved }, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) { Text("Log meal") }
+                        CardActionButton("Edit meal", onClick = { editMeal = saved })
+                        CardActionButton("Delete meal", onClick = {
                             deletion = DeleteRequest(saved.name, "Delete this saved meal? Previously logged meals will be kept.") { repo.dao.deleteSavedMeal(saved.id) }
-                        }) { Text("Delete meal") }
+                        }, destructive = true)
                     }
                 }
             }
             items(foods, key = { "food:${it.id}" }, contentType = { "food" }) { food ->
                 LibraryFoodCard(food) {
-                    if (food.description.isNotBlank()) Text(food.description)
-                    Text("Per ${food.basisQuantity.pretty()} ${food.basisUnit}" + if (food.id in recent) " · Recent" else "")
+                    if (food.description.isNotBlank()) Text(food.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "Per ${food.basisQuantity.pretty()} ${food.basisUnit}" + if (food.id in recent) " · Recent" else "",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     NutritionText(food.nutrition)
-                    ActionRow {
-                        Button(onClick = { logFood = food }) { Text("Log food") }
-                        TextButton(onClick = { editFood = food }) { Text("Edit food") }
-                        TextButton(onClick = { deleteFood(food) }) { Text("Delete food") }
+                    CardFooterActions {
+                        Button(onClick = { logFood = food }, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) { Text("Log food") }
+                        CardActionButton("Edit food", onClick = { editFood = food })
+                        CardActionButton("Delete food", onClick = { deleteFood(food) }, destructive = true)
                     }
                 }
             }
             items(archived, key = { "archived:${it.id}" }, contentType = { "archived" }) { food ->
                 LibraryFoodCard(food, archived = true) {
-                    TextButton(onClick = { deleteFood(food) }) { Text("Delete food") }
+                    CardFooterActions {
+                        CardActionButton("Delete food", onClick = { deleteFood(food) }, destructive = true)
+                    }
                 }
             }
         }
