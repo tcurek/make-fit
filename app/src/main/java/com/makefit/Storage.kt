@@ -18,6 +18,8 @@ class Converters {
     @TypeConverter fun items(value: String): List<WorkoutItem> = backupJson.decodeFromString(value)
     @TypeConverter fun hourlySteps(value: Map<Int, Long>): String = backupJson.encodeToString(value)
     @TypeConverter fun hourlySteps(value: String): Map<Int, Long> = backupJson.decodeFromString(value)
+    @TypeConverter fun hourlyMovingMinutes(value: Map<Int, Int>): String = backupJson.encodeToString(value)
+    @TypeConverter fun hourlyMovingMinutes(value: String): Map<Int, Int> = backupJson.decodeFromString(value)
 }
 @Dao
 interface FitDao {
@@ -42,6 +44,7 @@ interface FitDao {
     @Query("SELECT * FROM weights ORDER BY date") fun weights(): Flow<List<Weight>>
     @Query("SELECT * FROM profile WHERE id = 1") fun profile(): Flow<Profile?>
     @Upsert suspend fun food(value: Food)
+    @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insertFoods(values: List<Food>)
     @Upsert suspend fun entry(value: MealEntry)
     @Upsert suspend fun exercise(value: Exercise)
     @Upsert suspend fun routine(value: Routine)
@@ -69,7 +72,7 @@ interface FitDao {
     @Query("SELECT * FROM weights") suspend fun allWeights(): List<Weight>
     @Query("SELECT * FROM profile WHERE id = 1") suspend fun currentProfile(): Profile?
 }
-@Database(entities = [Food::class, MealEntry::class, Exercise::class, Routine::class, Session::class, Weight::class, Profile::class, SavedMeal::class, DailySteps::class, StepCheckpoint::class], version = 8, exportSchema = true)
+@Database(entities = [Food::class, MealEntry::class, Exercise::class, Routine::class, Session::class, Weight::class, Profile::class, SavedMeal::class, DailySteps::class, StepCheckpoint::class], version = 9, exportSchema = true)
 @TypeConverters(Converters::class)
 abstract class FitDatabase : RoomDatabase() {
     abstract fun dao(): FitDao
@@ -79,6 +82,12 @@ abstract class FitDatabase : RoomDatabase() {
             instance ?: Room.databaseBuilder(context.applicationContext, FitDatabase::class.java, "make-fit.db")
                 .addMigrations(*ALL_MIGRATIONS)
                 .build().also { instance = it }
+        }
+        val MIGRATION_8_9 = object : androidx.room.migration.Migration(8, 9) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE daily_steps ADD COLUMN hourlyMovingMinutes TEXT NOT NULL DEFAULT '{}'")
+                db.execSQL("ALTER TABLE step_checkpoint ADD COLUMN lastActiveMinute INTEGER")
+            }
         }
         val MIGRATION_7_8 = object : androidx.room.migration.Migration(7, 8) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
@@ -118,7 +127,7 @@ abstract class FitDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE foods ADD COLUMN description TEXT NOT NULL DEFAULT ''")
             }
         }
-        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
     }
 }
 
@@ -144,18 +153,31 @@ class Repository(val db: FitDatabase) {
             backup.sessions.forEach { dao.session(it) }; backup.weights.forEach { dao.weight(it) }; dao.profile(backup.profile)
         }
     }
-    suspend fun recordSteps(counter: Long, boot: Int, date: String, hour: Int? = null) = db.withTransaction {
+    suspend fun recordSteps(counter: Long, boot: Int, date: String, hour: Int? = null, epochMinute: Long? = null) = db.withTransaction {
         java.time.LocalDate.parse(date)
         require(hour == null || hour in 0..23) { "Step hour must be between 0 and 23." }
-        val delta = stepDelta(dao.checkpoint(), counter, boot)
+        val previous = dao.checkpoint()
+        val delta = stepDelta(previous, counter, boot)
         val existing = dao.dailySteps(date)
         val current = existing?.count ?: 0L
         val nextHourly = if (hour != null) {
             val hourly = existing?.hourly ?: emptyMap()
             hourly + (hour to Math.addExact(hourly[hour] ?: 0L, delta))
         } else existing?.hourly ?: emptyMap()
-        dao.steps(DailySteps(date, Math.addExact(current, delta), nextHourly))
-        dao.checkpoint(StepCheckpoint(counter = counter, boot = boot))
+        val addedMoving = if (hour != null) movingMinutesDelta(previous, delta, boot, epochMinute) else 0
+        val nextHourlyMoving = if (hour != null && addedMoving > 0) {
+            val moving = existing?.hourlyMovingMinutes ?: emptyMap()
+            val updated = ((moving[hour] ?: 0) + addedMoving).coerceAtMost(60)
+            moving + (hour to updated)
+        } else existing?.hourlyMovingMinutes ?: emptyMap()
+        dao.steps(DailySteps(date, Math.addExact(current, delta), nextHourly, nextHourlyMoving))
+        val nextLastActive = when {
+            previous == null || previous.boot != boot || counter < previous.counter -> null
+            delta > 0L && epochMinute != null -> maxOf(previous.lastActiveMinute ?: epochMinute, epochMinute)
+            else -> previous.lastActiveMinute
+        }
+        dao.checkpoint(StepCheckpoint(counter = counter, boot = boot, lastActiveMinute = nextLastActive))
+        delta
     }
     suspend fun saveWeight(weight: Weight, unit: WeightUnit) = db.withTransaction {
         Backup(weights = listOf(weight)).validate()
@@ -179,5 +201,13 @@ class Repository(val db: FitDatabase) {
     }
     suspend fun startRoutine(routine: Routine, date: java.time.LocalDate) = db.withTransaction {
         dao.session(Session(date = date.toString(), name = routine.name, items = routine.items.map { it.copy(id = newId(), completed = false) }))
+    }
+    suspend fun importFoods(foods: List<Food>) {
+        require(foods.isNotEmpty()) { "Include at least one food to import." }
+        foods.forEach { it.validate() }
+        val fresh = foods.map { it.copy(id = newId(), archived = false, photos = emptyList()) }
+        db.withTransaction {
+            dao.insertFoods(fresh)
+        }
     }
 }

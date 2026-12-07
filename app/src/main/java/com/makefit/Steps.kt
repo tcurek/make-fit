@@ -8,14 +8,22 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.round
 import kotlin.math.sqrt
+
+const val DEFAULT_STEP_LENGTH_KM = 0.000762 // 76.2 cm average step length
+const val STEPS_PER_MOVING_MINUTE = 100.0 // ~100 steps/min typical walking cadence
 
 @Serializable @Entity(tableName = "daily_steps")
 data class DailySteps(
     @PrimaryKey val date: String,
     val count: Long = 0,
-    @ColumnInfo(defaultValue = "'{}'") val hourly: Map<Int, Long> = emptyMap()
-)
+    @ColumnInfo(defaultValue = "'{}'") val hourly: Map<Int, Long> = emptyMap(),
+    @ColumnInfo(defaultValue = "'{}'") val hourlyMovingMinutes: Map<Int, Int> = emptyMap()
+) {
+    val movingMinutes: Int get() = hourlyMovingMinutes.values.sum()
+    val kmTraveled: Double get() = stepsToKm(count)
+}
 
 data class HourlyStepPoint(val hour: Int, val steps: Long)
 
@@ -23,12 +31,37 @@ data class CubicSegment(val c1x: Float, val c1y: Float, val c2x: Float, val c2y:
 
 // Device-local checkpoint, deliberately excluded from portable backups.
 @Entity(tableName = "step_checkpoint")
-data class StepCheckpoint(@PrimaryKey val id: Int = 1, val counter: Long, val boot: Int)
+data class StepCheckpoint(@PrimaryKey val id: Int = 1, val counter: Long, val boot: Int, val lastActiveMinute: Long? = null)
 
 /** A new device/reboot needs a baseline; never import pre-tracking steps. */
 fun stepDelta(previous: StepCheckpoint?, counter: Long, boot: Int): Long {
     require(counter >= 0)
     return if (previous == null || previous.boot != boot || counter < previous.counter) 0 else counter - previous.counter
+}
+
+/**
+ * Computes new moving minutes for a step sensor reading.
+ * Events within the same clock minute count once; batched events after sleep estimate
+ * minutes from step count (~100 steps/min) without exceeding actual elapsed minutes.
+ */
+fun movingMinutesDelta(previous: StepCheckpoint?, delta: Long, boot: Int, epochMinute: Long?): Int {
+    if (delta <= 0L || epochMinute == null) return 0
+    val sameBoot = previous != null && previous.boot == boot
+    val lastMinute = if (sameBoot) previous?.lastActiveMinute else null
+    val estimated = round(delta / STEPS_PER_MOVING_MINUTE).toLong().coerceAtLeast(1L)
+    if (lastMinute == null) return estimated.coerceAtMost(60L).toInt()
+    val elapsed = epochMinute - lastMinute
+    if (elapsed <= 0L) return 0
+    return minOf(estimated, elapsed, 60L).toInt()
+}
+
+fun stepsToKm(steps: Long): Double = steps.coerceAtLeast(0L) * DEFAULT_STEP_LENGTH_KM
+
+fun formatKm(km: Double): String = String.format(Locale.US, "%.2f km", km.coerceAtLeast(0.0))
+
+fun formatMovingMinutes(minutes: Int): String {
+    val safe = minutes.coerceAtLeast(0)
+    return if (safe == 1) "1 min" else "$safe mins"
 }
 
 fun stepHistory(steps: List<DailySteps>, end: LocalDate, days: Int): List<Pair<String, Double?>> {

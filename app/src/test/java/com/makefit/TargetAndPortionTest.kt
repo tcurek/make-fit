@@ -11,6 +11,19 @@ class TargetAndPortionTest {
         assertEquals("0", 0.5.wholeTarget())
     }
 
+    @Test fun nutritionValuesRoundToOneDecimalPlace() {
+        assertEquals("0", 0.0.prettyNutrition())
+        assertEquals("0", (-0.0).prettyNutrition())
+        assertEquals("0", 0.04.prettyNutrition())
+        assertEquals("0.1", 0.05.prettyNutrition())
+        assertEquals("12.3", 12.34.prettyNutrition())
+        assertEquals("12.4", 12.35.prettyNutrition())
+        assertEquals("33.3", (100.0 / 3.0).prettyNutrition())
+        assertEquals("16.7", (50.0 / 3.0).prettyNutrition())
+        assertEquals("200", 199.96.prettyNutrition())
+        assertEquals("1500", 1500.0.prettyNutrition())
+    }
+
     @Test fun portionsAcceptWholeAndUpToTwoDecimalPlaces() {
         listOf("1", "5", ".5", "1.5", "1.25", "0.01").forEach {
             assertTrue(it, isPortionInput(it))

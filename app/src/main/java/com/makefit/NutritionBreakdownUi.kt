@@ -22,9 +22,6 @@ fun NutritionBreakdownScreen(state: Backup, date: LocalDate, back: () -> Unit) {
         Text("Back to Day")
     }
     PageHeader("Nutrition by meal time", "Calories and macros for each meal on your selected day.")
-    if (entries.isEmpty()) {
-        Text("No food logged for this day yet. Your meal breakdown will appear as you log food.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
     Section("Daily total") { NutritionText(totals) }
     periods.forEach { period ->
         val items = entries.filter { it.meal == period }

@@ -23,7 +23,7 @@ import androidx.compose.ui.window.DialogProperties
 import java.time.LocalDate
 
 @Composable
-fun FoodPickerPane(state: Backup, meal: String, date: LocalDate, dismiss: () -> Unit, select: (Food) -> Unit, selectMeal: (SavedMeal) -> Unit, createFood: () -> Unit) {
+fun FoodPickerPane(state: Backup, meal: String, date: LocalDate, dismiss: () -> Unit, select: (Food) -> Unit, selectMeal: (SavedMeal) -> Unit, createFood: () -> Unit, addOneOff: () -> Unit) {
     var query by rememberSaveable(meal, date) { mutableStateOf("") }
     val matches = state.foodsForMeal(meal, query)
     val mealMatches = state.savedMeals.filter { query.isBlank() || it.matches(query) }
@@ -53,13 +53,26 @@ fun FoodPickerPane(state: Backup, meal: String, date: LocalDate, dismiss: () -> 
                     singleLine = true, shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)
                 )
-                FilledTonalButton(
-                    onClick = createFood,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 12.dp).heightIn(min = 48.dp)
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Create a new food")
+                    FilledTonalButton(
+                        onClick = addOneOff,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) {
+                        Icon(Icons.Outlined.Bolt, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Add one-off")
+                    }
+                    OutlinedButton(
+                        onClick = createFood,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) {
+                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Create a new food")
+                    }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 LazyColumn(
@@ -97,7 +110,7 @@ fun FoodPickerPane(state: Backup, meal: String, date: LocalDate, dismiss: () -> 
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text(saved.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                     Text(
-                                        "Meal · ${saved.foods.size} foods · ${saved.nutrition().calories.pretty()} cal",
+                                        "Meal · ${saved.foods.size} foods · ${saved.nutrition().calories.prettyNutrition()} cal",
                                         style = MaterialTheme.typography.labelLarge,
                                         color = MaterialTheme.colorScheme.primary
                                     )
@@ -125,7 +138,7 @@ fun FoodPickerPane(state: Backup, meal: String, date: LocalDate, dismiss: () -> 
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(food.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                     if (food.brand.isNotBlank()) Text(food.brand, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("${food.nutrition.calories.pretty()} cal · ${food.basisQuantity.pretty()} ${food.basisUnit}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("${food.nutrition.calories.prettyNutrition()} cal · ${food.basisQuantity.pretty()} ${food.basisUnit}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     if (food.tags.isNotEmpty()) Text(food.tags.joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                                 }
                                 Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.primary)

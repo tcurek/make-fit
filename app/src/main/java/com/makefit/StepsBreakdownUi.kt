@@ -46,7 +46,7 @@ fun StepsBreakdownScreen(steps: List<DailySteps>, date: LocalDate, target: Int? 
         Spacer(Modifier.width(6.dp))
         Text("Back to Day")
     }
-    PageHeader("Steps by hour", "Hourly phone steps for $dateLabel.")
+    PageHeader("Steps by hour", "Hourly steps, distance and moving time for $dateLabel.")
 
     Section("Daily total", icon = Icons.AutoMirrored.Outlined.DirectionsWalk) {
         Text(
@@ -90,6 +90,9 @@ fun StepsBreakdownScreen(steps: List<DailySteps>, date: LocalDate, target: Int? 
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+        if (daily != null) {
+            StepDistanceAndMovingRow(daily)
         }
         if (peak != null) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

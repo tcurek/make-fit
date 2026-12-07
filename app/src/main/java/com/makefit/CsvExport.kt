@@ -42,7 +42,11 @@ fun Backup.writeCsv(request: CsvExportRequest, writer: java.io.Writer) {
         CsvData.Meals -> {
             row("date", "meal", "food_or_meal", "quantity", "unit", "calories_kcal", "protein_g", "carbs_g", "fat_g")
             entries.filter { request.includes(it.date) }.sortedBy { it.date }.forEach {
-                row(it.date, it.meal, it.foodName, it.quantity, it.unit, it.nutrition.calories, it.nutrition.protein, it.nutrition.carbs, it.nutrition.fat)
+                row(
+                    it.date, it.meal, it.foodName, it.quantity, it.unit,
+                    it.nutrition.calories.prettyNutrition(), it.nutrition.protein.prettyNutrition(),
+                    it.nutrition.carbs.prettyNutrition(), it.nutrition.fat.prettyNutrition()
+                )
             }
         }
         CsvData.Workouts -> {

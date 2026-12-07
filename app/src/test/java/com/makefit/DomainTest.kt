@@ -175,6 +175,32 @@ class DomainTest {
         val backup = Backup(foods = listOf(oats), entries = listOf(oats.log(day, "Lunch", 2.0, "cup")), exercises = listOf(exercise), routines = listOf(Routine(name = "Morning", items = listOf(item))), sessions = listOf(Session(date = day.toString(), name = "Morning", items = listOf(item.copy(completed = true)))), weights = listOf(Weight(day.toString(), 75.0, "Note")), profile = Profile(name = "Sam", weightTarget = 70.0, weeklySessions = 3))
         assertEquals(backup, decodeBackup(backupJson.encodeToString(backup)))
     }
+    @Test fun oneOffEntriesEstimateCaloriesValidateAndStayOutOfFoodRecents() {
+        assertEquals(Nutrition(585.0, 30.0, 60.0, 25.0), oneOffNutrition("", "30", "60", "25"))
+        assertEquals(Nutrition(650.0, 0.0, 0.0, 0.0), oneOffNutrition("650", "", "", ""))
+        assertEquals(Nutrition(700.0, 30.0, 60.0, 25.0), oneOffNutrition("700", "30", "60", "25"))
+        assertEquals(Nutrition(0.0, 0.0, 0.0, 0.0), oneOffNutrition("0", "", "", ""))
+        invalid { oneOffNutrition("", "", "", "") }
+        invalid { oneOffNutrition("-10", "", "", "") }
+        invalid { oneOffNutrition("", "1e308", "1e308", "1e308") }
+
+        val unnamed = oneOffEntry(day, "Dinner", oneOffNutrition("", "30", "60", "25"))
+        assertTrue(unnamed.isOneOff)
+        assertEquals("One-off", unnamed.foodName)
+        assertEquals("one-off", unnamed.unit)
+
+        val curry = oneOffEntry(day, "Dinner", Nutrition(650.0, 30.0, 60.0, 25.0), "  Curry  ")
+        assertEquals("Curry", curry.foodName)
+
+        val backup = Backup(foods = listOf(oats), entries = listOf(unnamed, curry))
+        backup.validate()
+        assertEquals(backup, decodeBackup(backupJson.encodeToString(backup)))
+        assertTrue(backup.foodsForMeal("Dinner", "").isEmpty())
+
+        invalid { oneOffEntry(day, "Brunch", Nutrition(200.0)) }
+        invalid { Backup(entries = listOf(unnamed.copy(quantity = 2.0, nutrition = unnamed.nutrition * 2.0))).validate() }
+    }
+
     @Test fun invalidBackupsRejectedBeforeRestore() {
         invalid { decodeBackup("not JSON") }
         invalid { decodeBackup("{}") }

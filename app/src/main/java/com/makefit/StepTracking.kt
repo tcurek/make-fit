@@ -47,7 +47,7 @@ object StepTracking {
 }
 
 class StepTrackingService : Service(), SensorEventListener {
-    private data class StepReading(val counter: Long, val date: String, val hour: Int)
+    private data class StepReading(val counter: Long, val date: String, val hour: Int, val epochMinute: Long, val timeMillis: Long)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val readings = Channel<StepReading>(Channel.UNLIMITED)
     private lateinit var sensors: SensorManager
@@ -83,7 +83,8 @@ class StepTrackingService : Service(), SensorEventListener {
                         val boot = Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, 0)
                         for (reading in readings) {
                             if (StepTracking.enabled(this@StepTrackingService)) {
-                                repository.recordSteps(reading.counter, boot, reading.date, reading.hour)
+                                val delta = repository.recordSteps(reading.counter, boot, reading.date, reading.hour, reading.epochMinute)
+                                if (delta > 0L) Reminders.recordMovement(this@StepTrackingService, reading.timeMillis)
                             }
                         }
                     } catch (e: CancellationException) { throw e }
@@ -106,7 +107,7 @@ class StepTrackingService : Service(), SensorEventListener {
         // Use measurement time, not delivery time, when the phone batches events.
         val time = System.currentTimeMillis() - (SystemClock.elapsedRealtimeNanos() - event.timestamp) / 1_000_000
         val zoned = Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault())
-        readings.trySend(StepReading(value.toLong(), zoned.toLocalDate().toString(), zoned.hour))
+        readings.trySend(StepReading(value.toLong(), zoned.toLocalDate().toString(), zoned.hour, Math.floorDiv(time, 60_000L), time))
     }
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
     override fun onDestroy() {

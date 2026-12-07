@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import androidx.compose.material3.*
@@ -62,6 +63,44 @@ private fun rememberStepTrackingState(): StepTrackingUiState {
 }
 
 @Composable
+fun StepDistanceAndMovingRow(daily: DailySteps) {
+    val hasMovingData = daily.hourlyMovingMinutes.isNotEmpty() || daily.count == 0L
+    val kmText = formatKm(daily.kmTraveled)
+    val movingText = if (hasMovingData) formatMovingMinutes(daily.movingMinutes) else "—"
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Surface(
+            modifier = Modifier.weight(1f),
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = subtleBorder()
+        ) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Km traveled", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(kmText, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+        Surface(
+            modifier = Modifier.weight(1f),
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = subtleBorder()
+        ) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Mins moving", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(movingText, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.secondary)
+                if (!hasMovingData) {
+                    Text(
+                        "Not recorded",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun DailyStepsCard(steps: List<DailySteps>, date: LocalDate, target: Int? = null, onClick: (() -> Unit)? = null) {
     val tracking = rememberStepTrackingState()
     val numberFormat = remember { NumberFormat.getIntegerInstance() }
@@ -70,8 +109,7 @@ fun DailyStepsCard(steps: List<DailySteps>, date: LocalDate, target: Int? = null
         "Steps",
         modifier = if (onClick != null) Modifier.clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClickLabel = "View steps by hour", onClick = onClick) else Modifier,
         icon = Icons.AutoMirrored.Outlined.DirectionsWalk,
-        iconTint = MaterialTheme.colorScheme.primary,
-        headerAction = if (onClick != null) ({ CardHeaderLink("View by hour →") }) else null
+        iconTint = MaterialTheme.colorScheme.primary
     ) {
         if (recorded != null) {
             Text(
@@ -109,11 +147,9 @@ fun DailyStepsCard(steps: List<DailySteps>, date: LocalDate, target: Int? = null
                 drawStopIndicator = {}
             )
         }
-        Text(
-            if (date == LocalDate.now()) "Today · phone steps" else "$date · phone steps",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        if (recorded != null) {
+            StepDistanceAndMovingRow(recorded)
+        }
         if (!tracking.supported) {
             Text("This phone does not have a step counter sensor. Saved step history is still available.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
@@ -138,12 +174,17 @@ fun StepTrackingSettingsSection() {
         // Notifications are optional: Android still allows the foreground tracker.
         if (permitted) StepTracking.start(context)
     }
-    Section("Step tracking") {
+    Section(
+        "Step tracking",
+        icon = Icons.AutoMirrored.Outlined.DirectionsWalk,
+        iconTint = MaterialTheme.colorScheme.primary,
+        headerBand = true
+    ) {
         if (!tracking.supported) {
             Text("This phone does not have a step counter sensor. Saved step history is still available.")
         } else {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                Modifier.fillMaxWidth().heightIn(min = 52.dp)
                     .toggleable(value = tracking.enabled, role = Role.Switch, onValueChange = { enable ->
                         if (enable) {
                             permissionDenied = false
@@ -160,7 +201,13 @@ fun StepTrackingSettingsSection() {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("Enable step tracking", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Enable step tracking",
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
                 Switch(checked = tracking.enabled, onCheckedChange = null)
             }
             Text(

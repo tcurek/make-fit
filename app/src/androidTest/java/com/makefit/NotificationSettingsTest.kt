@@ -37,6 +37,7 @@ class NotificationSettingsTest {
         compose.onNodeWithText("Enable notifications").assertIsOff()
         compose.onNodeWithText("Weight reminder").assertDoesNotExist()
         compose.onNodeWithText("Meal logging reminders").assertDoesNotExist()
+        compose.onNodeWithText("Movement reminders").assertDoesNotExist()
     }
 
     @Test fun categoriesRevealDefaultsAndMealsCanBeSkipped() {
@@ -84,10 +85,86 @@ class NotificationSettingsTest {
         }
     }
     @Test fun settingsPersistIncludingNoneAndCustomTimes() {
-        val settings = ReminderSettings(true, true, 487, true, null, 750, 1110)
+        val settings = ReminderSettings(true, true, 487, true, null, 750, 1110, true, 120, 510, 1230)
         Reminders.save(context, settings)
         assertEquals(settings, Reminders.load(context))
         Reminders.save(context, settings.copy(enabled = false))
         assertTrue(Reminders.load(context).reminders().isEmpty())
+        assertNull(Reminders.load(context).movementIntervalMinutes())
+    }
+
+    @Test fun movementReminderDefaultsOffAndDropdownSelectsInactivityInterval() {
+        Reminders.save(context, ReminderSettings(enabled = true))
+        showSettings()
+        compose.onNodeWithText("Movement reminders").performScrollTo().assertIsOff()
+        compose.onNodeWithText("Remind if inactive for").assertDoesNotExist()
+        compose.onNodeWithText("Active from").assertDoesNotExist()
+        compose.onNodeWithText("Active until").assertDoesNotExist()
+
+        compose.onNodeWithText("Movement reminders").performClick()
+        compose.onNodeWithText("Remind if inactive for").performScrollTo().assertExists()
+        compose.onNodeWithText("1 hour").assertExists()
+        compose.onNodeWithText("Active from").performScrollTo().assertExists()
+        compose.onNodeWithText("9:00 AM").assertExists()
+        compose.onNodeWithText("Active until").performScrollTo().assertExists()
+        compose.onNodeWithText("9:00 PM").assertExists()
+        compose.onNodeWithText("Active hours are shorter", substring = true).assertDoesNotExist()
+        compose.runOnIdle {
+            val saved = Reminders.load(context)
+            assertTrue(saved.movementEnabled)
+            assertEquals(60, saved.movementInactivityMinutes)
+            assertEquals(540, saved.movementStartTime)
+            assertEquals(1260, saved.movementEndTime)
+        }
+
+        compose.onNodeWithContentDescription("Remind if inactive for").performScrollTo().performClick()
+        compose.onNodeWithText("30 mins").assertExists()
+        compose.onNodeWithText("2 hours").assertExists()
+        compose.onNodeWithText("3 hours").assertExists()
+        compose.onNodeWithText("30 mins").performClick()
+        compose.onNodeWithText("30 mins").assertExists()
+        compose.runOnIdle {
+            assertEquals(30, Reminders.load(context).movementInactivityMinutes)
+        }
+
+        compose.onNodeWithContentDescription("Remind if inactive for").performScrollTo().performClick()
+        compose.onNodeWithText("3 hours").performClick()
+        compose.onNodeWithText("3 hours").assertExists()
+        compose.runOnIdle {
+            assertEquals(180, Reminders.load(context).movementInactivityMinutes)
+        }
+
+        compose.onNodeWithText("Movement reminders").performScrollTo().performClick()
+        compose.onNodeWithText("Remind if inactive for").assertDoesNotExist()
+        compose.onNodeWithText("Active from").assertDoesNotExist()
+        compose.onNodeWithText("Active until").assertDoesNotExist()
+        compose.runOnIdle {
+            val saved = Reminders.load(context)
+            assertFalse(saved.movementEnabled)
+            assertEquals(180, saved.movementInactivityMinutes)
+            assertEquals(540, saved.movementStartTime)
+            assertEquals(1260, saved.movementEndTime)
+        }
+    }
+
+    @Test fun movementActiveHoursShowsWarningWhenShorterThanInterval() {
+        Reminders.save(
+            context,
+            ReminderSettings(
+                enabled = true,
+                movementEnabled = true,
+                movementInactivityMinutes = 120,
+                movementStartTime = 9 * 60,
+                movementEndTime = 10 * 60,
+            ),
+        )
+        showSettings()
+        compose.onNodeWithText("Active from").performScrollTo().assertExists()
+        compose.onNodeWithText("9:00 AM").assertExists()
+        compose.onNodeWithText("Active until").performScrollTo().assertExists()
+        compose.onNodeWithText("10:00 AM").assertExists()
+        compose.onNodeWithText("Active hours are shorter than the inactivity interval.")
+            .performScrollTo()
+            .assertExists()
     }
 }

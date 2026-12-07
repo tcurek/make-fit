@@ -152,7 +152,18 @@ fun MealDetailsPane(
                         ) {
                             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text("${entry.foodName} • ${entry.quantity.pretty()} ${entry.unit}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    if (entry.isOneOff) {
+                                        Row(
+                                            Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(entry.foodName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                            if (entry.foodName != ONE_OFF_DEFAULT_NAME) StatusPill("One-off")
+                                        }
+                                    } else {
+                                        Text("${entry.foodName} • ${entry.quantity.pretty()} ${entry.unit}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    }
                                     NutritionText(entry.nutrition)
                                 }
                                 if (entry.foods.isNotEmpty()) {
@@ -169,7 +180,7 @@ fun MealDetailsPane(
                                     }
                                 }
                                 CardFooterActions {
-                                    CardActionButton("Edit portion", onClick = { edit(entry) })
+                                    CardActionButton(if (entry.isOneOff) "Edit" else "Edit portion", onClick = { edit(entry) })
                                     CardActionButton("Duplicate", onClick = { duplicate(entry) })
                                     CardActionButton("Delete entry", onClick = { delete(entry) }, destructive = true)
                                 }
@@ -214,14 +225,14 @@ fun MealFoodBreakdown(foods: List<MealFood>, scale: Double = 1.0) {
                             modifier = Modifier.weight(1f)
                         )
                         Text(
-                            "${nutrition.calories.pretty()} cal",
+                            "${nutrition.calories.prettyNutrition()} cal",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
                     Text(
-                        "P ${nutrition.protein.pretty()} g • C ${nutrition.carbs.pretty()} g • F ${nutrition.fat.pretty()} g",
+                        "P ${nutrition.protein.prettyNutrition()} g • C ${nutrition.carbs.prettyNutrition()} g • F ${nutrition.fat.prettyNutrition()} g",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -284,14 +295,14 @@ fun SavedMealEditor(meal: SavedMeal?, foods: List<Food>, dismiss: () -> Unit, sa
                                     modifier = Modifier.weight(1f)
                                 )
                                 Text(
-                                    "${itemNutrition.calories.pretty()} cal",
+                                    "${itemNutrition.calories.prettyNutrition()} cal",
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
                             Text(
-                                "P ${itemNutrition.protein.pretty()} g • C ${itemNutrition.carbs.pretty()} g • F ${itemNutrition.fat.pretty()} g",
+                                "P ${itemNutrition.protein.prettyNutrition()} g • C ${itemNutrition.carbs.prettyNutrition()} g • F ${itemNutrition.fat.prettyNutrition()} g",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

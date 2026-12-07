@@ -15,10 +15,15 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import java.time.Instant
 import java.time.ZoneId
+import kotlin.math.abs
 
 object Reminders {
     private const val CHANNEL = "daily_reminders"
+    private const val MOVEMENT_CHANNEL = "movement_reminders"
     private const val ACTION = "com.makefit.REMINDER"
+    private const val MOVEMENT_REMINDER_ID = 5
+    private const val MOVEMENT_ANCHOR_KEY = "movementAnchorMillis"
+    private const val MOVEMENT_SCHEDULED_KEY = "movementScheduledMillis"
     private fun preferences(context: Context) = context.getSharedPreferences("reminders", Context.MODE_PRIVATE)
 
     fun load(context: Context): ReminderSettings {
@@ -32,18 +37,40 @@ object Reminders {
             breakfastTime = time("breakfastTime", 540),
             lunchTime = time("lunchTime", 720),
             dinnerTime = time("dinnerTime", 1080),
+            movementEnabled = prefs.getBoolean("movementEnabled", false),
+            movementInactivityMinutes = sanitizeMovementInterval(
+                prefs.getInt("movementInactivityMinutes", DEFAULT_MOVEMENT_REMINDER_MINUTES)
+            ),
+            movementStartTime = time("movementStartTime", DEFAULT_MOVEMENT_START_TIME) ?: DEFAULT_MOVEMENT_START_TIME,
+            movementEndTime = time("movementEndTime", DEFAULT_MOVEMENT_END_TIME) ?: DEFAULT_MOVEMENT_END_TIME,
         )
     }
 
     fun save(context: Context, settings: ReminderSettings) {
-        preferences(context).edit()
+        val wasMovementActive = load(context).movementIntervalMinutes() != null
+        val sanitizedInterval = sanitizeMovementInterval(settings.movementInactivityMinutes)
+        val sanitizedStart = sanitizeReminderTime(settings.movementStartTime, DEFAULT_MOVEMENT_START_TIME)
+        val sanitizedEnd = sanitizeReminderTime(settings.movementEndTime, DEFAULT_MOVEMENT_END_TIME)
+        val isMovementActive = settings.movementIntervalMinutes() != null
+        val editor = preferences(context).edit()
             .putBoolean("enabled", settings.enabled)
             .putBoolean("weightEnabled", settings.weightEnabled)
             .putInt("weightTime", settings.weightTime)
             .putBoolean("mealsEnabled", settings.mealsEnabled)
             .putInt("breakfastTime", settings.breakfastTime ?: -1)
             .putInt("lunchTime", settings.lunchTime ?: -1)
-            .putInt("dinnerTime", settings.dinnerTime ?: -1).apply()
+            .putInt("dinnerTime", settings.dinnerTime ?: -1)
+            .putBoolean("movementEnabled", settings.movementEnabled)
+            .putInt("movementInactivityMinutes", sanitizedInterval)
+            .putInt("movementStartTime", sanitizedStart)
+            .putInt("movementEndTime", sanitizedEnd)
+            .remove(MOVEMENT_SCHEDULED_KEY)
+        if (!isMovementActive) {
+            editor.remove(MOVEMENT_ANCHOR_KEY)
+        } else if (!wasMovementActive) {
+            editor.putLong(MOVEMENT_ANCHOR_KEY, Instant.now().toEpochMilli())
+        }
+        editor.apply()
         reconcile(context)
     }
 
@@ -56,11 +83,75 @@ object Reminders {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
+    private fun scheduleMovementAlarm(
+        context: Context,
+        alarms: AlarmManager,
+        settings: ReminderSettings,
+        intervalMinutes: Int,
+        now: Instant,
+        force: Boolean,
+    ) {
+        val prefs = preferences(context)
+        val zone = ZoneId.systemDefault()
+        val anchor = prefs.getLong(MOVEMENT_ANCHOR_KEY, -1L).takeIf { it > 0L }?.let(Instant::ofEpochMilli)
+        val effectiveAnchor = if (
+            anchor == null ||
+            anchor.isAfter(now) ||
+            isMovementReminderDue(anchor, intervalMinutes, now, settings.movementStartTime, settings.movementEndTime, zone)
+        ) {
+            now
+        } else anchor
+        val next = nextMovementReminderInstant(
+            effectiveAnchor,
+            intervalMinutes,
+            now,
+            settings.movementStartTime,
+            settings.movementEndTime,
+            zone,
+        )
+        val intent = alarmIntent(context, MOVEMENT_REMINDER_ID)
+        if (next == null) {
+            alarms.cancel(intent)
+            prefs.edit()
+                .putLong(MOVEMENT_ANCHOR_KEY, effectiveAnchor.toEpochMilli())
+                .remove(MOVEMENT_SCHEDULED_KEY)
+                .apply()
+            return
+        }
+        val scheduled = prefs.getLong(MOVEMENT_SCHEDULED_KEY, -1L)
+        if (!force && scheduled > 0L && abs(next.toEpochMilli() - scheduled) < 60_000L) return
+        prefs.edit()
+            .putLong(MOVEMENT_ANCHOR_KEY, effectiveAnchor.toEpochMilli())
+            .putLong(MOVEMENT_SCHEDULED_KEY, next.toEpochMilli())
+            .apply()
+        alarms.cancel(intent)
+        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.toEpochMilli(), intent)
+    }
+
+    fun recordMovement(context: Context, atMillis: Long) {
+        val settings = load(context)
+        val interval = settings.movementIntervalMinutes() ?: return
+        val now = Instant.now()
+        val clamped = minOf(atMillis, now.toEpochMilli())
+        if (clamped <= 0L) return
+        val prefs = preferences(context)
+        val existing = prefs.getLong(MOVEMENT_ANCHOR_KEY, -1L)
+        if (clamped > existing) {
+            prefs.edit().putLong(MOVEMENT_ANCHOR_KEY, clamped).apply()
+        }
+        if (!allowed(context)) return
+        context.getSystemService(NotificationManager::class.java).cancel(MOVEMENT_REMINDER_ID)
+        scheduleMovementAlarm(context, context.getSystemService(AlarmManager::class.java), settings, interval, now, force = false)
+    }
+
     fun reconcile(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "Daily reminders", NotificationManager.IMPORTANCE_DEFAULT))
+        manager.createNotificationChannel(NotificationChannel(MOVEMENT_CHANNEL, "Movement reminders", NotificationManager.IMPORTANCE_DEFAULT))
         val alarms = context.getSystemService(AlarmManager::class.java)
-        val active = load(context).reminders().takeIf { allowed(context) }.orEmpty()
+        val settings = load(context)
+        val canNotify = allowed(context)
+        val active = settings.reminders().takeIf { canNotify }.orEmpty()
         for (id in 1..4) {
             val intent = alarmIntent(context, id)
             alarms.cancel(intent)
@@ -72,10 +163,53 @@ object Reminders {
                 alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.toEpochMilli(), intent)
             }
         }
+        val movementInterval = settings.movementIntervalMinutes()?.takeIf { canNotify }
+        if (movementInterval == null) {
+            alarms.cancel(alarmIntent(context, MOVEMENT_REMINDER_ID))
+            manager.cancel(MOVEMENT_REMINDER_ID)
+            preferences(context).edit().remove(MOVEMENT_SCHEDULED_KEY).apply()
+        } else {
+            scheduleMovementAlarm(context, alarms, settings, movementInterval, Instant.now(), force = true)
+        }
     }
 
     fun receive(context: Context, intent: Intent) {
         val id = intent.getIntExtra("reminderId", -1)
+        if (intent.action == ACTION && id == MOVEMENT_REMINDER_ID) {
+            val settings = load(context)
+            val interval = settings.movementIntervalMinutes()?.takeIf { allowed(context) }
+            if (interval != null) {
+                val now = Instant.now()
+                val zone = ZoneId.systemDefault()
+                val prefs = preferences(context)
+                val anchor = prefs.getLong(MOVEMENT_ANCHOR_KEY, -1L).takeIf { it > 0L }?.let(Instant::ofEpochMilli)
+                if (isMovementReminderDue(anchor, interval, now, settings.movementStartTime, settings.movementEndTime, zone)) {
+                    val manager = context.getSystemService(NotificationManager::class.java)
+                    manager.createNotificationChannel(NotificationChannel(MOVEMENT_CHANNEL, "Movement reminders", NotificationManager.IMPORTANCE_DEFAULT))
+                    val open = PendingIntent.getActivity(
+                        context, id,
+                        Intent(context, MainActivity::class.java).putExtra("reminderDestination", "Day")
+                            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                    )
+                    val notification = NotificationCompat.Builder(context, MOVEMENT_CHANNEL)
+                        .setSmallIcon(R.drawable.ic_notification)
+                        .setContentTitle("Time to move")
+                        .setContentText("You’ve been inactive for ${movementIntervalLabel(interval)}. Take a quick walk or stretch.")
+                        .setContentIntent(open)
+                        .setAutoCancel(true)
+                        .build()
+                    try {
+                        manager.notify(id, notification)
+                    } catch (_: SecurityException) {
+                        // Notification permission can be revoked between checking and posting.
+                    }
+                    prefs.edit().putLong(MOVEMENT_ANCHOR_KEY, now.toEpochMilli()).apply()
+                }
+                scheduleMovementAlarm(context, context.getSystemService(AlarmManager::class.java), settings, interval, now, force = true)
+            }
+            return
+        }
         if (intent.action == ACTION && id in load(context).reminders() && allowed(context)) {
             val title = when (id) {
                 1 -> "Time to record your weight"

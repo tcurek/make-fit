@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MonitorWeight
 import androidx.compose.material.icons.outlined.PieChart
 import androidx.compose.material3.*
@@ -42,28 +44,29 @@ import java.time.temporal.TemporalAdjusters
         "Calories",
         modifier = if (onClick != null) Modifier.clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClickLabel = "View nutrition by meal time", onClick = onClick) else Modifier,
         icon = Icons.Outlined.LocalFireDepartment,
-        iconTint = accent,
-        headerAction = if (onClick != null) ({ CardHeaderLink("View by meal time →", color = accent) }) else null
+        iconTint = accent
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                target?.let { "${value.pretty()} / ${it.pretty()} cal" } ?: "${value.pretty()} cal",
+                target?.let { "${value.prettyNutrition()} / ${it.prettyNutrition()} cal" } ?: "${value.prettyNutrition()} cal",
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
             if (target == null) Text("No calorie target", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (target != null) {
                 val difference = value - target
+                val roundedDiff = java.math.BigDecimal.valueOf(difference).setScale(1, java.math.RoundingMode.HALF_UP)
+                val diffSign = roundedDiff.compareTo(java.math.BigDecimal.ZERO)
                 Text(
                     when {
-                        difference > 0 -> "${difference.pretty()} cal over"
-                        difference < 0 -> "${(-difference).pretty()} cal under"
+                        diffSign > 0 -> "${difference.prettyNutrition()} cal over"
+                        diffSign < 0 -> "${(-difference).prettyNutrition()} cal under"
                         else -> "On target"
                     },
                     style = MaterialTheme.typography.titleMedium,
                     color = when {
-                        difference > 0 -> MaterialTheme.colorScheme.error
-                        difference == 0.0 -> MaterialTheme.colorScheme.primary
+                        diffSign > 0 -> MaterialTheme.colorScheme.error
+                        diffSign == 0 -> MaterialTheme.colorScheme.primary
                         else -> MaterialTheme.colorScheme.onSurfaceVariant
                     }
                 )
@@ -90,8 +93,7 @@ import java.time.temporal.TemporalAdjusters
         "Macros",
         modifier = if (onClick != null) Modifier.clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClickLabel = "View nutrition by meal time", onClick = onClick) else Modifier,
         icon = Icons.Outlined.PieChart,
-        iconTint = MaterialTheme.colorScheme.secondary,
-        headerAction = if (onClick != null) ({ CardHeaderLink("View by meal time →", color = MaterialTheme.colorScheme.secondary) }) else null
+        iconTint = MaterialTheme.colorScheme.secondary
     ) {
         Text("Share of macro calories", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -108,7 +110,7 @@ import java.time.temporal.TemporalAdjusters
                             Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
                         }
                         Text("${percentages[index]}%", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = colors[index])
-                        Text("${"%.2f".format(grams[index])} g", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("${grams[index].prettyNutrition()} g", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -119,15 +121,21 @@ import java.time.temporal.TemporalAdjusters
                 if (share > 0) Box(Modifier.weight(share.toFloat()).fillMaxHeight().background(colors[index]))
             }
         }
-        if (grams.all { it == 0.0 }) Text("Log food to see your macro split.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
-@Composable fun HistoryChart(title: String, values: List<Pair<String, Double?>>, unit: String, bars: Boolean = false, accentColor: Color = MaterialTheme.colorScheme.primary) {
+@Composable fun HistoryChart(
+    title: String,
+    values: List<Pair<String, Double?>>,
+    unit: String,
+    bars: Boolean = false,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
+    formatValue: (Double) -> String = { it.roundToInt().toString() }
+) {
     var showData by rememberSaveable { mutableStateOf(false) }
     val available = values.mapNotNull { it.second }
     val color = accentColor
     val grid = MaterialTheme.colorScheme.outlineVariant
-    val summary = if (available.isEmpty()) "No recorded data." else "${available.size} recorded points. Range ${available.min().roundToInt()}–${available.max().roundToInt()} $unit. Latest ${available.last().roundToInt()} $unit."
+    val summary = if (available.isEmpty()) "No recorded data." else "${available.size} recorded points. Range ${formatValue(available.min())}–${formatValue(available.max())} $unit. Latest ${formatValue(available.last())} $unit."
     Section(title) {
         Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Canvas(Modifier.fillMaxWidth().height(140.dp).semantics { contentDescription = "$title ${if (bars) "bar" else "line"} chart. $summary Missing days are gaps. Expand daily data for all values." }) {
@@ -176,7 +184,7 @@ import java.time.temporal.TemporalAdjusters
                     values.forEachIndexed { index, (date, value) ->
                         if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                         Text(
-                            "$date: ${value?.let { "${it.roundToInt()} $unit" } ?: "Not recorded"}",
+                            "$date: ${value?.let { "${formatValue(it)} $unit" } ?: "Not recorded"}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (value != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
@@ -281,10 +289,10 @@ import java.time.temporal.TemporalAdjusters
     val totals = dates.map { d -> d.toString() to state.entries.filter { it.date == d.toString() }.totals() }
     HistoryChart("Daily steps", stepHistory(state.steps, date, days), "steps", bars = true, accentColor = MaterialTheme.colorScheme.primary)
     Text("Phone steps recorded while tracking was enabled. Missing days are not recorded, not zero.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    HistoryChart("Calories", totals.map { it.first to it.second.calories }, "cal", bars = true, accentColor = MaterialTheme.colorScheme.tertiary)
-    HistoryChart("Protein", totals.map { it.first to it.second.protein }, "g", bars = true, accentColor = MaterialTheme.colorScheme.primary)
-    HistoryChart("Carbs", totals.map { it.first to it.second.carbs }, "g", bars = true, accentColor = MaterialTheme.colorScheme.secondary)
-    HistoryChart("Fat", totals.map { it.first to it.second.fat }, "g", bars = true, accentColor = MaterialTheme.colorScheme.tertiary)
+    HistoryChart("Calories", totals.map { it.first to it.second.calories }, "cal", bars = true, accentColor = MaterialTheme.colorScheme.tertiary, formatValue = { it.prettyNutrition() })
+    HistoryChart("Protein", totals.map { it.first to it.second.protein }, "g", bars = true, accentColor = MaterialTheme.colorScheme.primary, formatValue = { it.prettyNutrition() })
+    HistoryChart("Carbs", totals.map { it.first to it.second.carbs }, "g", bars = true, accentColor = MaterialTheme.colorScheme.secondary, formatValue = { it.prettyNutrition() })
+    HistoryChart("Fat", totals.map { it.first to it.second.fat }, "g", bars = true, accentColor = MaterialTheme.colorScheme.tertiary, formatValue = { it.prettyNutrition() })
     val weights = weightHistory(state.weights, date, days)
     val recorded = weights.mapNotNull { it.second }
     Section("Weight change") {
@@ -343,70 +351,74 @@ import java.time.temporal.TemporalAdjusters
         NumberField("Daily target steps", stepTarget, { stepTarget = it }, integer = true)
     }
 }
-@Composable fun ProfileScreen(state: Backup, date: LocalDate, repo: Repository, onWeight: () -> Unit, export: () -> Unit, restore: () -> Unit, notify: (suspend () -> Unit) -> Unit, onDateSelect: (LocalDate) -> Unit, exportCsv: (CsvExportRequest) -> Unit = {}) {
+@Composable fun ProfileScreen(state: Backup, date: LocalDate, repo: Repository, onWeight: () -> Unit, export: () -> Unit, restore: () -> Unit, notify: (suspend () -> Unit) -> Unit, onDateSelect: (LocalDate) -> Unit, exportCsv: (CsvExportRequest) -> Unit = {}, onMessage: (String) -> Unit = {}) {
     var edit by remember { mutableStateOf(false) }
     PageHeader("Your profile", "Your preferences, goals and personal data.")
-    Section("Personal goals") {
-        if (state.profile.name.isNotBlank()) Text(state.profile.name, style = MaterialTheme.typography.titleLarge)
-        Text("Your goals, set by you. No account required.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    SettingsGroupHeader("Profile & tracking")
+    Section(
+        "Personal goals",
+        icon = Icons.Outlined.Flag,
+        iconTint = MaterialTheme.colorScheme.primary,
+        headerBand = true
+    ) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
             border = subtleBorder()
         ) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (state.profile.name.isNotBlank()) {
+                    Text(
+                        state.profile.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+                }
                 state.profile.weightTarget?.let { Text("Target weight: ${state.profile.weightUnit.fromKg(it).wholeTarget()} ${state.profile.weightUnit.symbol}", style = MaterialTheme.typography.bodyMedium) }
                 state.profile.stepTarget?.let { Text("Daily target steps: ${NumberFormat.getIntegerInstance().format(it)} steps", style = MaterialTheme.typography.bodyMedium) }
                 Text("${weeklyCount(state.sessions, date)} completed sessions in the selected week" + (state.profile.weeklySessions?.let { " / $it target" } ?: ""), style = MaterialTheme.typography.bodyMedium)
             }
         }
+        Text("Your goals, set by you. No account required.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Button(onClick = { edit = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Edit profile and targets") }
     }
     StepTrackingSettingsSection()
     NotificationSettingsSection()
-    Section("Weight records") {
+    Section(
+        "Weight records",
+        icon = Icons.Outlined.MonitorWeight,
+        iconTint = MaterialTheme.colorScheme.secondary,
+        headerBand = true
+    ) {
         DateField("Record date", date, onDateSelect)
         Button(onClick = onWeight, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Record or edit weight for $date") }
-        val sortedWeights = state.weights.sortedByDescending { it.date }
-        if (sortedWeights.isNotEmpty()) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = subtleBorder()
-            ) {
-                Column(Modifier.fillMaxWidth()) {
-                    sortedWeights.forEachIndexed { index, w ->
-                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                "${w.date} · ${state.profile.weightUnit.fromKg(w.kg).roundToInt()} ${state.profile.weightUnit.symbol}" + if (w.note.isBlank()) "" else " · ${w.note}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = if (w.date == date.toString()) FontWeight.SemiBold else FontWeight.Normal
-                            )
-                            if (w.date == date.toString()) {
-                                CardActionButton(
-                                    "Delete weight for ${w.date}",
-                                    onClick = { notify { repo.dao.deleteWeight(w.date) } },
-                                    destructive = true
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+        val selectedWeight = state.weights.find { it.date == date.toString() }
+        if (selectedWeight != null) {
+            CardActionButton(
+                "Delete weight for ${selectedWeight.date}",
+                onClick = { notify { repo.dao.deleteWeight(selectedWeight.date) } },
+                destructive = true
+            )
         }
         Text("Choose a date above to edit or delete its record.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+    SettingsGroupHeader("Data & backup")
+    ImportFoodsSection(onImport = { repo.importFoods(it) }, onMessage = onMessage)
     CsvExportSection(onExport = exportCsv)
-    Section("Your data stays with you") {
+    Section(
+        "Your data stays with you",
+        icon = Icons.Outlined.Lock,
+        iconTint = MaterialTheme.colorScheme.primary,
+        headerBand = true
+    ) {
         Text("Stored only on this device. No analytics, network access, or automatic cloud backup. Uninstalling removes your data.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onClick = export, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Export backup") }
             OutlinedButton(onClick = restore, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Restore backup") }
         }
-        Text("Keep exports somewhere safe. Restore replaces all current data after validation and confirmation. Backups are plain JSON and contain your personal data; choose a trusted destination.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (edit) ProfileEditor(state.profile, { edit = false }, { repo.dao.profile(it) })
 }

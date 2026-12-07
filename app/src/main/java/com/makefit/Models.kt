@@ -24,6 +24,10 @@ fun optionalNumber(text: String, label: String, positive: Boolean = false) =
 fun reps(text: String): Int = text.toIntOrNull()?.also { require(it > 0) { "Reps must be a positive integer." } }
     ?: error("Reps must be a positive integer.")
 fun Double.pretty(): String = java.math.BigDecimal.valueOf(this).setScale(6, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+fun Double.prettyNutrition(): String {
+    val rounded = java.math.BigDecimal.valueOf(this).setScale(1, java.math.RoundingMode.HALF_UP)
+    return if (rounded.compareTo(java.math.BigDecimal.ZERO) == 0) "0" else rounded.stripTrailingZeros().toPlainString()
+}
 fun Double.wholeTarget(): String = java.math.BigDecimal.valueOf(this).setScale(0, java.math.RoundingMode.DOWN).toPlainString()
 fun isPortionInput(text: String): Boolean = text.matches(Regex("[0-9]*(\\.[0-9]{0,2})?"))
 
@@ -149,6 +153,8 @@ data class SavedMeal(@PrimaryKey val id: String = newId(), val name: String, val
 }
 
 val meals = listOf("Breakfast", "Lunch", "Dinner", "Snack")
+const val ONE_OFF_FOOD_ID = "one-off"
+const val ONE_OFF_DEFAULT_NAME = "One-off"
 @Serializable @Entity(tableName = "meal_entries")
 data class MealEntry(
     @PrimaryKey val id: String = newId(), val date: String, val meal: String,
@@ -157,10 +163,30 @@ data class MealEntry(
     val basisUnit: String, val servings: List<Serving> = emptyList(),
     @androidx.room.ColumnInfo(defaultValue = "'[]'") val foods: List<MealFood> = emptyList()
 ) {
+    val isOneOff: Boolean get() = foodId == ONE_OFF_FOOD_ID
     fun resized(q: Double, u: String): MealEntry {
         val snapshot = Food(id = foodId, name = foodName, basisUnit = basisUnit, basisQuantity = basisQuantity, nutrition = basisNutrition, servings = servings)
         return copy(quantity = q, unit = u, nutrition = snapshot.portion(q, u))
     }
+}
+fun oneOffNutrition(calories: String, protein: String, carbs: String, fat: String): Nutrition {
+    require(listOf(calories, protein, carbs, fat).any { it.isNotBlank() }) { "Enter calories or at least one macro." }
+    val p = optionalNumber(protein, "Protein") ?: 0.0
+    val c = optionalNumber(carbs, "Carbs") ?: 0.0
+    val f = optionalNumber(fat, "Fat") ?: 0.0
+    val kcal = optionalNumber(calories, "Calories") ?: (p * 4 + c * 4 + f * 9)
+    return Nutrition(kcal, p, c, f).also { it.validate() }
+}
+fun oneOffEntry(date: LocalDate, meal: String, nutrition: Nutrition, name: String = "", id: String = newId()): MealEntry {
+    nutrition.validate()
+    require(meal in meals) { "Choose a meal." }
+    val label = name.trim().ifEmpty { ONE_OFF_DEFAULT_NAME }
+    requireName(label)
+    return MealEntry(
+        id = id, date = date.toString(), meal = meal, foodId = ONE_OFF_FOOD_ID, foodName = label,
+        quantity = 1.0, unit = "one-off", nutrition = nutrition, basisNutrition = nutrition,
+        basisQuantity = 1.0, basisUnit = "one-off"
+    )
 }
 fun Food.log(date: LocalDate, meal: String, quantity: Double, unit: String) = MealEntry(
     date = date.toString(), meal = meal, foodId = id, foodName = name, quantity = quantity, unit = unit,
@@ -255,6 +281,9 @@ data class Profile(@PrimaryKey val id: Int = 1, val name: String = "", val weigh
                 require(it.basisUnit == "meal" && it.basisQuantity == 1.0 && it.servings.isEmpty())
                 require(it.foods.fold(Nutrition()) { total, food -> total + food.nutrition() } == it.basisNutrition) { "Meal ingredients do not match nutrition." }
             }
+            if (it.isOneOff) {
+                require(it.foods.isEmpty() && it.servings.isEmpty() && it.basisUnit == "one-off" && it.basisQuantity == 1.0 && it.unit == "one-off" && it.quantity == 1.0)
+            }
             val recomputed = it.resized(it.quantity, it.unit).nutrition
             require(recomputed == it.nutrition) { "A meal snapshot has inconsistent nutrition." }
             Food(id = it.foodId, name = it.foodName, basisUnit = it.basisUnit, basisQuantity = it.basisQuantity, nutrition = it.basisNutrition, servings = it.servings).validate()
@@ -273,6 +302,11 @@ data class Profile(@PrimaryKey val id: Int = 1, val name: String = "", val weigh
                 require(count >= 0) { "Hourly steps must be nonnegative." }
                 require(count <= it.count - hourlyTotal) { "Hourly steps cannot exceed the daily total." }
                 hourlyTotal += count
+            }
+            it.hourlyMovingMinutes.forEach { (hour, minutes) ->
+                require(hour in 0..23) { "Moving minute hour must be between 0 and 23." }
+                require(minutes in 0..60) { "Hourly moving minutes must be between 0 and 60." }
+                require(minutes == 0 || it.count > 0) { "Moving minutes require recorded steps." }
             }
         }
         profile.validate()

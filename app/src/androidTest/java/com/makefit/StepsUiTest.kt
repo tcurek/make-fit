@@ -49,7 +49,8 @@ class StepsUiTest {
         compose.setContent { MaterialTheme { ScreenColumn {
             DayScreen(state, LocalDate.parse("2026-01-03"), {}, {}, {}, onSteps = { opened++ })
         } } }
-        compose.onNodeWithText("View by hour →").performScrollTo().performClick()
+        compose.onNodeWithText("View by hour →").assertDoesNotExist()
+        compose.onNodeWithText("Steps").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(1, opened) }
     }
     @Test fun hourlyBreakdownShowsCurvedGraphSummaryAndDataList() {
@@ -111,5 +112,35 @@ class StepsUiTest {
     @Test fun profileSettingsRendersStepTrackingSection() {
         compose.setContent { MaterialTheme { ScreenColumn { StepTrackingSettingsSection() } } }
         compose.onNodeWithText("Step tracking").assertExists()
+    }
+    @Test fun dayStepsCardShowsKmTraveledAndMinsMoving() {
+        val date = LocalDate.parse("2026-01-03")
+        val daily = DailySteps("2026-01-03", 1500, mapOf(8 to 500, 17 to 1000), mapOf(8 to 6, 17 to 12))
+        compose.setContent { MaterialTheme { ScreenColumn {
+            DailyStepsCard(listOf(daily), date)
+        } } }
+        compose.onNodeWithText("Km traveled").assertExists()
+        compose.onNodeWithText("1.14 km").assertExists()
+        compose.onNodeWithText("Est. from steps").assertDoesNotExist()
+        compose.onNodeWithText("Mins moving").assertExists()
+        compose.onNodeWithText("18 mins").assertExists()
+        compose.onNodeWithText("Active step time").assertDoesNotExist()
+        compose.onNodeWithText("phone steps", substring = true).assertDoesNotExist()
+    }
+    @Test fun hourlyBreakdownShowsKmTraveledAndMinsMovingWithoutHourlyMovingGraph() {
+        val date = LocalDate.parse("2026-01-03")
+        val steps = listOf(DailySteps("2026-01-03", 1500, mapOf(8 to 500, 17 to 1000), mapOf(8 to 6, 17 to 12)))
+        compose.setContent { MaterialTheme { ScreenColumn {
+            StepsBreakdownScreen(steps, date, back = {})
+        } } }
+        compose.onNodeWithText("Km traveled").assertExists()
+        compose.onNodeWithText("1.14 km").assertExists()
+        compose.onNodeWithText("Est. from steps").assertDoesNotExist()
+        compose.onNodeWithText("Mins moving").assertExists()
+        compose.onNodeWithText("18 mins").assertExists()
+        compose.onNodeWithText("Active step time").assertDoesNotExist()
+        compose.onNodeWithText("phone steps", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Mins moving by hour").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Mins moving by hour bar graph.", substring = true).assertDoesNotExist()
     }
 }

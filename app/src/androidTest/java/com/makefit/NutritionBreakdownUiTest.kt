@@ -22,6 +22,7 @@ class NutritionBreakdownUiTest {
                 ScreenColumn { DayScreen(Backup(), date, {}, {}, {}, onNutrition = { opened++ }) }
             }
         }
+        compose.onNodeWithText("View by meal time →").assertDoesNotExist()
         compose.onNodeWithText("Calories").performScrollTo().performClick()
         compose.onNodeWithText("Macros").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(2, opened) }
@@ -46,9 +47,9 @@ class NutritionBreakdownUiTest {
         compose.runOnIdle { assertEquals(true, backed) }
     }
 
-    @Test fun emptyBreakdownShowsHelpfulMessageAndZeroTotals() {
+    @Test fun emptyBreakdownShowsZeroTotalsWithoutEmptyBanner() {
         compose.setContent { MaterialTheme { ScreenColumn { NutritionBreakdownScreen(Backup(), date) {} } } }
-        compose.onNodeWithText("No food logged for this day yet.", substring = true).assertExists()
+        compose.onNodeWithText("No food logged for this day yet.", substring = true).assertDoesNotExist()
         compose.onAllNodesWithText("0 cal").assertCountEquals(5)
         compose.onNodeWithText("Snack").performScrollTo().assertIsDisplayed()
     }

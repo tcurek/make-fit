@@ -23,7 +23,7 @@ import java.time.LocalDate
     var logFood by remember { mutableStateOf<Food?>(null) }
     var logMeal by remember { mutableStateOf<SavedMeal?>(null) }
     var deletion by remember { mutableStateOf<DeleteRequest?>(null) }
-    val recent = state.entries.asReversed().map { it.foodId }.distinct().take(8)
+    val recent = state.entries.asReversed().filter { !it.isOneOff }.map { it.foodId }.distinct().take(8)
     val savedMeals = state.savedMeals.filter { it.matches(query) }
     val foods = state.foods.filter { !it.archived && (it.matches(query) || it.brand.contains(query, true) || it.description.contains(query, true)) }
         .sortedBy { if (query.isBlank() && it.id in recent) recent.indexOf(it.id) else Int.MAX_VALUE }

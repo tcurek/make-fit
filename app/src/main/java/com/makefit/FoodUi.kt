@@ -45,7 +45,7 @@ import java.time.LocalDate
         f.validate(); save(f)
     }) {
         Field("Food title (required)", name, { name = it }, capitalizeFirst = true)
-        Text("Serving & nutrition", style = MaterialTheme.typography.titleMedium)
+        Text("Serving & nutrition", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
         NumberField("Serving size (required)", basis, { basis = it })
         val unitOptions = standardUnits + "Custom unit"
         UnitChoices("Serving unit", unitOptions, if (customUnit) "Custom unit" else unit) {
@@ -63,13 +63,13 @@ import java.time.LocalDate
             NumberField("Fat (g)", fat, { fat = it }, Modifier.weight(1f))
         }
         HorizontalDivider()
-        Text("Make it easy to find · optional", style = MaterialTheme.typography.titleMedium)
+        Text("Make it easy to find · optional", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
         Field("Description (optional)", description, { description = it }, singleLine = false, capitalizeFirst = true)
         Field("Brand (optional)", brand, { brand = it }, capitalizeFirst = true)
         Field("Tags (comma separated)", tags, { tags = it }, capitalizeFirst = true)
         FoodPhotos(photos, { photos = it })
         HorizontalDivider()
-        Text("Food-specific equivalents (optional)", style = MaterialTheme.typography.titleMedium)
+        Text("Food-specific equivalents (optional)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
         Text("Add equivalents to switch between weight, volume or fruit and vegetable sizes. For example, 1 medium apple = 180 g. Sizes are specific to each food; they are never estimated.")
         UnitChoices("Equivalent unit", standardUnits.filter { it != unit }, equivalentUnit) { equivalentUnit = it }
         NumberField("Equivalent quantity for the serving above", equivalentQuantity, { equivalentQuantity = it })
@@ -132,6 +132,32 @@ import java.time.LocalDate
         if (entry != null) Text("Uses nutrition saved with this historical entry.")
     }
 }
+@Composable fun OneOffEditor(entry: MealEntry?, date: LocalDate, initialMeal: String, dismiss: () -> Unit, save: suspend (MealEntry) -> Unit) {
+    var meal by rememberSaveable { mutableStateOf(entry?.meal ?: initialMeal) }
+    var calories by rememberSaveable { mutableStateOf(entry?.nutrition?.calories?.pretty() ?: "") }
+    var protein by rememberSaveable { mutableStateOf(entry?.nutrition?.protein?.takeIf { it > 0 }?.pretty() ?: "") }
+    var carbs by rememberSaveable { mutableStateOf(entry?.nutrition?.carbs?.takeIf { it > 0 }?.pretty() ?: "") }
+    var fat by rememberSaveable { mutableStateOf(entry?.nutrition?.fat?.takeIf { it > 0 }?.pretty() ?: "") }
+    var label by rememberSaveable { mutableStateOf(entry?.foodName?.takeUnless { it == ONE_OFF_DEFAULT_NAME } ?: "") }
+    Editor(if (entry == null) "Add one-off" else "Edit one-off", dismiss, {
+        val nutrition = oneOffNutrition(calories, protein, carbs, fat)
+        save(oneOffEntry(date, meal, nutrition, label, id = entry?.id ?: newId()))
+    }) {
+        Text(date.toString())
+        Choices("Meal", meals, meal, { meal = it })
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            NumberField("Calories (cal)", calories, { calories = it }, Modifier.weight(1f))
+            NumberField("Protein (g)", protein, { protein = it }, Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            NumberField("Carbs (g)", carbs, { carbs = it }, Modifier.weight(1f))
+            NumberField("Fat (g)", fat, { fat = it }, Modifier.weight(1f))
+        }
+        Text("Leave calories blank to estimate from macros.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        runCatching { oneOffNutrition(calories, protein, carbs, fat) }.getOrNull()?.let { NutritionText(it) }
+        Field("Label (optional)", label, { label = it }, capitalizeFirst = true)
+    }
+}
 @Composable fun MealsScreen(state: Backup, date: LocalDate, repo: Repository, notify: (suspend () -> Unit) -> Unit, remove: (MealEntry) -> Unit, openLibrary: () -> Unit) {
     var deletion by remember { mutableStateOf<DeleteRequest?>(null) }
     var addingMeal by rememberSaveable(date) { mutableStateOf<String?>(null) }
@@ -143,6 +169,8 @@ import java.time.LocalDate
     var logSavedMeal by remember { mutableStateOf<SavedMeal?>(null) }
     var log by remember { mutableStateOf<Food?>(null) }
     var portion by remember { mutableStateOf<MealEntry?>(null) }
+    var oneOffMeal by remember { mutableStateOf<String?>(null) }
+    var editingOneOff by remember { mutableStateOf<MealEntry?>(null) }
     val entries = state.entries.filter { it.date == date.toString() }
     PageHeader("Your meals", "Choose a meal below to log what you ate.")
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -210,10 +238,11 @@ import java.time.LocalDate
         MealDetailsPane(meal, date, entries.filter { it.meal == meal },
             dismiss = { viewingMeal = null },
             add = { addingMeal = meal },
-            edit = { portion = it },
+            edit = { entry -> if (entry.isOneOff) editingOneOff = entry else portion = entry },
             duplicate = { entry -> notify { repo.saveEntry(entry.copy(id = newId())) } },
             delete = { entry ->
-                deletion = DeleteRequest(entry.foodName, "Delete this logged entry from ${entry.meal}? Your food library is not affected.", undoable = true) { remove(entry) }
+                val message = if (entry.isOneOff) "Delete this one-off entry from ${entry.meal}?" else "Delete this logged entry from ${entry.meal}? Your food library is not affected."
+                deletion = DeleteRequest(entry.foodName, message, undoable = true) { remove(entry) }
             })
     }
     deletion?.let { DeleteConfirmation(it) { deletion = null } }
@@ -224,6 +253,9 @@ import java.time.LocalDate
             addingMeal = null
             foodDestination = meal
             create = true
+        }, addOneOff = {
+            addingMeal = null
+            oneOffMeal = meal
         })
     }
     if (createMeal) SavedMealEditor(null, state.foods, { createMeal = false }, { repo.dao.savedMeal(it) })
@@ -234,4 +266,6 @@ import java.time.LocalDate
     })
     log?.let { f -> PortionEditor(f, null, date, { log = null }, { repo.saveEntry(it) }, initialMeal = logMeal) }
     portion?.let { e -> PortionEditor(null, e, date, { portion = null }, { repo.saveEntry(it) }) }
+    oneOffMeal?.let { meal -> OneOffEditor(null, date, meal, { oneOffMeal = null }, { repo.saveEntry(it) }) }
+    editingOneOff?.let { entry -> OneOffEditor(entry, LocalDate.parse(entry.date), entry.meal, { editingOneOff = null }, { repo.saveEntry(it) }) }
 }

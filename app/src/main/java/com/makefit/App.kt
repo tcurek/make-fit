@@ -10,6 +10,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -42,10 +47,10 @@ import java.time.LocalDate
         background = Color(0xFF0B1110), surface = Color(0xFF0B1110),
         onBackground = Color(0xFFF1F5F9), onSurface = Color(0xFFF1F5F9),
         surfaceVariant = Color(0xFF1E2926), onSurfaceVariant = Color(0xFFCBD5E1),
-        outline = Color(0xFF64748B), outlineVariant = Color(0xFF283632),
+        outline = Color(0xFF64748B), outlineVariant = Color(0xFF334741),
         surfaceContainerLowest = Color(0xFF090E0D),
         surfaceContainerLow = Color(0xFF131C1A),
-        surfaceContainer = Color(0xFF1B2724),
+        surfaceContainer = Color(0xFF1A2623),
         surfaceContainerHigh = Color(0xFF23322E),
         surfaceContainerHighest = Color(0xFF2C3E39)
     ) else lightColorScheme(
@@ -60,11 +65,11 @@ import java.time.LocalDate
         background = Color(0xFFF2F6F4), surface = Color(0xFFF2F6F4),
         onBackground = Color(0xFF0F172A), onSurface = Color(0xFF0F172A),
         surfaceVariant = Color(0xFFE2ECE8), onSurfaceVariant = Color(0xFF475569),
-        outline = Color(0xFF64748B), outlineVariant = Color(0xFFCBD5E1),
+        outline = Color(0xFF64748B), outlineVariant = Color(0xFFC5D2CC),
         surfaceContainerLowest = Color.White,
         surfaceContainerLow = Color.White,
-        surfaceContainer = Color(0xFFF1F5F9),
-        surfaceContainerHigh = Color(0xFFE2E8F0),
+        surfaceContainer = Color(0xFFEAF1EE),
+        surfaceContainerHigh = Color(0xFFDFE9E4),
         surfaceContainerHighest = Color(0xFFD5E0DC)
     )
     MaterialTheme(colorScheme = colors, typography = Typography(
@@ -87,7 +92,7 @@ import java.time.LocalDate
         val entry by nav.currentBackStackEntryAsState()
         val current = entry?.destination?.route ?: "Day"
         LaunchedEffect(reminderDestination, data != null) {
-            if (data != null && reminderDestination in listOf("Profile", "Meals")) {
+            if (data != null && reminderDestination in listOf("Day", "Profile", "Meals")) {
                 nav.navigate(requireNotNull(reminderDestination)) { launchSingleTop = true }
                 onReminderOpened()
             }
@@ -127,15 +132,31 @@ import java.time.LocalDate
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
                 Column {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
-                    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 0.dp) {
-                        val tabs = listOf("Day" to Icons.Outlined.Today, "Meals" to Icons.Outlined.Restaurant, "Workouts" to Icons.Outlined.FitnessCenter, "Dashboard" to Icons.Outlined.Dashboard, "Profile" to Icons.Outlined.Person)
-                        tabs.forEach { (name, icon) ->
+                    HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 0.dp) {
+                        val tabs = listOf(
+                            Triple("Day", Icons.Outlined.Today, Icons.Filled.Today),
+                            Triple("Meals", Icons.Outlined.Restaurant, Icons.Filled.Restaurant),
+                            Triple("Workouts", Icons.Outlined.FitnessCenter, Icons.Filled.FitnessCenter),
+                            Triple("Dashboard", Icons.Outlined.Dashboard, Icons.Filled.Dashboard),
+                            Triple("Profile", Icons.Outlined.Person, Icons.Filled.Person)
+                        )
+                        tabs.forEach { (name, outlinedIcon, filledIcon) ->
+                            val isSelected = current == name || (name == "Day" && current in listOf("NutritionBreakdown", "StepsBreakdown")) || (name == "Meals" && current == "FoodLibrary") || (name == "Workouts" && current == "ExerciseLibrary")
                             NavigationBarItem(
-                                selected = current == name || (name == "Day" && current in listOf("NutritionBreakdown", "StepsBreakdown")) || (name == "Meals" && current == "FoodLibrary") || (name == "Workouts" && current == "ExerciseLibrary"),
+                                selected = isSelected,
                                 onClick = { navigate(name) },
-                                icon = { Icon(icon, contentDescription = null) },
-                                label = { Text(name, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                                icon = { Icon(if (isSelected) filledIcon else outlinedIcon, contentDescription = null) },
+                                label = {
+                                    Text(
+                                        name,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    )
+                                },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                     selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -179,6 +200,11 @@ import java.time.LocalDate
                             csvRange = request.range
                             csvEnd = request.end.toString()
                             exportCsv.launch(request.filename)
+                        }, onMessage = { message ->
+                            scope.launch {
+                                snackbar.currentSnackbarData?.dismiss()
+                                snackbar.showSnackbar(message)
+                            }
                         })
                     } }
                 }

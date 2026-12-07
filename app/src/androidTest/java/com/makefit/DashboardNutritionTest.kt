@@ -142,7 +142,7 @@ class DashboardNutritionTest {
             }
         }
         compose.onNodeWithText("No calorie target").assertExists()
-        compose.onNodeWithText("Log food to see your macro split.").assertExists()
+        compose.onNodeWithText("Log food to see your macro split.").assertDoesNotExist()
         compose.onAllNodesWithText("0%").assertCountEquals(3)
     }
 
@@ -152,6 +152,65 @@ class DashboardNutritionTest {
         }
         listOf("Quick log", "Calories", "Macros", "Steps", "Exercises", "Body weight").forEach { title ->
             compose.onNodeWithTag("section-icon-$title", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        }
+    }
+
+    @Test fun nutritionDisplaysRoundCaloriesAndMacrosToOneDecimalPlace() {
+        val nutrition = Nutrition(calories = 123.46, protein = 10.66, carbs = 20.04, fat = 4.95)
+        compose.setContent {
+            MaterialTheme {
+                ScreenColumn {
+                    CalorieSummary(123.46, 200.0)
+                    MacroSummary(nutrition)
+                    NutritionText(nutrition)
+                }
+            }
+        }
+        compose.onNodeWithText("123.5 / 200 cal").assertExists()
+        compose.onNodeWithText("76.5 cal under").assertExists()
+        compose.onNodeWithText("20 g").assertExists()
+        compose.onNodeWithText("5 g").assertExists()
+        compose.onNodeWithText("10.7 g").assertExists()
+        compose.onNodeWithText("123.5 cal").assertExists()
+        compose.onNodeWithText("P 10.7 g • C 20 g • F 5 g").assertExists()
+    }
+
+    @Test fun csvExportSectionOmitsRemovedHelperTexts() {
+        compose.setContent {
+            MaterialTheme { ScreenColumn { CsvExportSection(onExport = {}) } }
+        }
+        compose.onNodeWithText("Export CSV").assertExists()
+        compose.onNodeWithText("Save weight, meals", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("CSV files contain personal data", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun settingsHidesLoggedWeightListAndShowsSectionIcons() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(context, FitDatabase::class.java).build()
+        val repo = Repository(db)
+        val date = LocalDate.of(2026, 2, 15)
+        val state = Backup(
+            weights = listOf(
+                Weight("2026-02-14", 72.0, "Yesterday"),
+                Weight("2026-02-15", 71.5, "Today")
+            )
+        )
+        try {
+            compose.setContent {
+                MaterialTheme {
+                    ScreenColumn {
+                        ProfileScreen(state, date, repo, {}, {}, {}, {}, {})
+                    }
+                }
+            }
+            compose.onNodeWithText("2026-02-14 · 72 kg · Yesterday").assertDoesNotExist()
+            compose.onNodeWithText("2026-02-15 · 72 kg · Today").assertDoesNotExist()
+            compose.onNodeWithText("Delete weight for 2026-02-15").performScrollTo().assertIsDisplayed()
+            listOf("Personal goals", "Step tracking", "Notifications", "Weight records", "Import foods", "Export CSV", "Your data stays with you").forEach { title ->
+                compose.onNodeWithTag("section-icon-$title", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+            }
+        } finally {
+            db.close()
         }
     }
 }

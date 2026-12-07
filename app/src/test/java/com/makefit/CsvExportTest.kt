@@ -48,6 +48,12 @@ class CsvExportTest {
         assertEquals(2, csv.split("\r\n").filter { it.isNotEmpty() }.size)
     }
 
+    @Test fun mealsCsvRoundsNutritionToOneDecimalPlace() {
+        val entry = Food(name = "Yogurt", nutrition = Nutrition(123.45, 10.66, 20.04, 4.95)).log(end, "Lunch", 100.0, "g")
+        val csv = Backup(entries = listOf(entry)).csv(CsvData.Meals)
+        assertTrue(csv.contains("\"Yogurt\",\"100\",\"g\",\"123.5\",\"10.7\",\"20\",\"5\""))
+    }
+
     @Test fun workoutsIncludeEachSetCardioAndCompletionStatus() {
         val strength = WorkoutItem(exerciseId = "s", name = "Squat", description = "", type = ExerciseType.Strength,
             sets = listOf(StrengthSet(8, 40.0), StrengthSet(6)), completed = true)
