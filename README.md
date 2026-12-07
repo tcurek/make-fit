@@ -1,32 +1,56 @@
 # Make Fit
 
-An offline Android fitness tracker built from [PLAN.md](PLAN.md). Kotlin, Jetpack Compose/Material 3, Navigation Compose, ViewModel/Flow, and Room. Android 8.0 (API 26) or newer.
+A private, offline-first Android fitness tracker for meals, workouts, body weight, and daily progress. Built with Kotlin, Jetpack Compose (Material 3), Navigation Compose, ViewModel/Flow, and Room for Android 8.0 (API 26) and newer.
+
+No accounts, no subscriptions, no ads, and no cloud sync—your data stays on your device.
+
+## Features
+
+- **Daily overview (`Day`)** — See your calories, macros (protein, carbs, fat), workouts, body weight, and optional daily steps in one place. Tap through for nutrition by meal time or hourly activity breakdowns, and use quick-log shortcuts to add entries fast.
+- **Meals & food library (`Meals`)** — Build your own nutrition-label food library with custom serving equivalents (e.g., weight, volume, cups, slices), tags, and up to five on-device photos per food. Save reusable multi-food meals, log across Breakfast, Lunch, Dinner, and Snacks, copy a meal or whole day to another date, and undo accidental deletions.
+- **Accurate meal history** — Food entries freeze a nutrition snapshot when logged, so editing or archiving a food later never rewrites your past logs.
+- **Bulk food import** — Paste a JSON array in **Profile → Import foods** to add multiple foods at once (includes a built-in prompt template for generating valid JSON).
+- **Workouts & routines (`Workouts`)** — Create strength and cardio exercises with tags, assemble reusable routines, and log sets/reps/load or duration/distance/pace/incline. Mark exercises complete explicitly, repeat past sessions with values prefilled, and track weekly completed sessions (weeks start on Monday).
+- **Body weight & manual goals (`Profile`)** — Record weight with optional notes in **kg** or **lb** (switching units converts cleanly without losing measurements). Set your own optional targets for calories, macros, weight, weekly workouts, and daily steps—no auto-calculated dietary advice.
+- **Progress & trends (`Dashboard`)** — Explore 7-, 30-, and 90-day charts for calories, protein, carbs, fat, weight trend, weekly workout frequency, and daily steps. Missing days stay honest gaps rather than zeros, and every chart includes an expandable accessible text data list.
+- **Optional reminders** — Turn on local notifications for daily weigh-ins, meal logging (breakfast, lunch, dinner), and movement breaks within your chosen active hours.
+- **Backup, restore & CSV export** — Export a complete versioned JSON backup (including food photos) and restore it safely with full validation and confirmation. Export Weight, Meals, or Workouts to CSV over 2 weeks, 30 days, or 6 months.
+- **Clean, date-safe UX** — Navigate with a shared 7-day strip or calendar picker using local dates (history never shifts across time zones), with Material 3 light and dark themes.
 
 ## Install
 
-The delivered debug APK is **[`artifacts/make-fit-debug.apk`](artifacts/make-fit-debug.apk)**.
+A prebuilt debug APK is included at **[`artifacts/make-fit-debug.apk`](artifacts/make-fit-debug.apk)**.
 
-- Copy it to your phone, open it, and allow installation from that source when Android asks.
-- Or enable USB debugging and run `adb install -r artifacts/make-fit-debug.apk`.
-- Launch **Make Fit**. It starts empty: create foods and exercises, log entries, and optionally set your own targets in Profile.
-- On New/Edit food, tap the camera square to choose photos or take a picture (up to five). Photos are saved on-device and included in JSON backups.
-- On Day → Steps, tap **Enable step tracking** and allow Physical activity. Carry your phone: the selected day shows its saved step total, and Dashboard → Daily steps graphs the selected 7/30/90-day range. Tracking is optional and can be paused from Day.
-- The day strip shows the last seven days with today on the right. Tap a day or use the calendar to browse history.
-- Choose kg or lb when recording weight, or set Kilograms/Pounds in Profile → Edit profile and targets. The preference applies to weight records, targets, and charts; switching units preserves existing measurements.
+- **On your phone:** Copy the APK to your device, open it, and allow installation from that source when Android prompts you.
+- **Over USB (`adb`):** Enable USB debugging and run:
+  ```sh
+  adb install -r artifacts/make-fit-debug.apk
+  ```
 
-This is a development-signed build, not a Play Store release. Export a backup before uninstalling or changing signing keys. Uninstalling deletes the app's database.
+When you launch **Make Fit**, it starts clean and empty—add your favorite foods and exercises, log your day, and optionally set your personal targets in **Profile**.
 
-## Step tracking
+> **Note:** This is a development-signed build, not a Play Store release. Uninstalling the app removes its local database, so export a backup before uninstalling or switching signing keys.
 
-- Uses the phone’s low-power step counter, not GPS or a fitness account. Devices without this sensor show an unavailable message; the rest of the app still works.
-- Background counting runs as a health foreground service with an ongoing notification. Notification permission is requested on Android 13+, but denying it does not prevent tracking (Android still shows the service in its active-apps controls).
-- Counts start from the first sensor baseline after enabling. Previously taken steps, steps while paused, and steps before the reboot baseline cannot be reconstructed. Reboots preserve saved daily totals; tracking attempts to resume after boot or an app update. After force-stopping the app, reopen it to resume. Phone power-management restrictions can interrupt tracking.
-- Measurements use the phone’s local date at the sensor event time. Counter updates can be delayed/batched by the device, so steps around midnight or during interruptions can be approximate.
-- Daily totals and the device-local counter checkpoint are persisted atomically. Totals are included in JSON backups; permissions, tracking opt-in, and sensor checkpoints are not restored from backups. Missing history days remain gaps, distinct from recorded zero-step days. Steps are not converted into exercise calories.
+## Using Make Fit
 
-## Build
+- **Shared date bar:** Available on Day, Meals, Workouts, and Dashboard. Tap any day in the 7-day strip, jump to Today, or pick any date from the calendar.
+- **Flexible units without guesswork:** Weight units (`g`, `kg`, `oz`, `lb`) and volume units (`ml`, `l`, `cup`, `tablespoon`, `teaspoon`) convert within their own families. Add food-specific equivalents in the food editor (for example, `g=50` for 1 egg or `cup=0.5` for 100 g) whenever you want to log a food across unit families—density is never guessed.
+- **Archiving vs. deleting:** Archive foods you no longer log regularly to hide them from pickers without touching your history; unarchive them anytime.
+- **Session completion:** Starting a routine creates a planned session. Check off exercises as you go; a session counts as complete once all of its exercises are checked off.
 
-Use JDK 17 and an Android SDK with platform 35 and build-tools 35.0.0. Android Studio can install these, or use the Android command-line tools:
+## Backups & privacy
+
+Make Fit has **no internet permission**, no accounts, no analytics, and no automatic cloud backup or device transfer.
+
+- **Export backup:** Go to **Profile → Export backup** and save the versioned JSON file somewhere you trust (remember that Android's document picker may list cloud storage apps if you choose to send it there).
+- **Restore backup:** Go to **Profile → Restore backup**. The app validates the full file (up to a 10 MB safety limit), shows a summary, and asks for confirmation before atomically replacing local data. Export your current data first—restoring cannot be undone.
+- **CSV export:** Go to **Profile → Export CSV** to export Weight, Meals, or Workouts for 2 weeks, 30 days, or 6 months for spreadsheets or personal analysis.
+
+## Build & develop locally
+
+Make Fit is a native Android app (no backend required). You'll need **JDK 17** (or newer JDK compatible with Gradle 8.11.1; the app targets Java/Kotlin 17) and the **Android SDK** with platform 35 and build-tools `35.0.0`.
+
+### Quick command-line build
 
 ```sh
 sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'platform-tools'
@@ -36,214 +60,115 @@ export ANDROID_HOME=/path/to/android-sdk
 ./gradlew assembleDebug testDebugUnitTest lintDebug
 ```
 
-Alternatively set `sdk.dir=/path/to/android-sdk` in an untracked `local.properties` file. The Gradle 8.11.1 wrapper and checksum are included. Dependencies are pinned in `build.gradle.kts` and `app/build.gradle.kts`; the first build requires internet, but the app does not.
+You can also set `sdk.dir=/path/to/android-sdk` in an untracked `local.properties` file. The Gradle 8.11.1 wrapper is included—the first build downloads pinned dependencies, while the app itself runs completely offline.
 
-APK output: `app/build/outputs/apk/debug/app-debug.apk`.
-
-### Fix `JAVA_HOME is not set`
-
-Point your terminal at an installed JDK. On Tim's current Linux setup:
-
-```sh
-export JAVA_HOME="$HOME/.jdks/jbr-21.0.11"
-export PATH="$JAVA_HOME/bin:$PATH"
-java -version
-./gradlew assembleDebug
-```
-
-This installed JDK 21 can run the Gradle wrapper; the app still targets Java/Kotlin 17. On another machine, replace the path with your installed JDK location. To persist these settings in zsh, add the two `export` lines to `~/.zshrc`; for bash, use `~/.bashrc`.
-
-### Install a fresh build on your phone
-
-1. Enable **Developer options → USB debugging** on your Android phone.
-2. Connect it by USB, unlock it, and accept the computer's debugging authorization prompt.
-3. From the repository root, run (adjust the SDK path if needed):
-
-```sh
-export ANDROID_HOME="$HOME/Android/Sdk"
-export PATH="$ANDROID_HOME/platform-tools:$PATH"
-./gradlew assembleDebug &&
-adb -d install -r app/build/outputs/apk/debug/app-debug.apk
-```
-
-`-d` selects a physical device rather than an emulator. If multiple phones are connected, use `adb devices` and replace `-d` with `-s <serial>`.
-
-Alternatively, copy `app/build/outputs/apk/debug/app-debug.apk` to the phone, open it, and allow installation from that source. For later builds, Android should offer **Update**. The APK in `artifacts/` is a delivered snapshot; building does not refresh it automatically.
-
-### Update without wiping data
-
-Rebuild and repeat the same `adb -d install -r ...` command, or open the new APK on your phone and choose **Update**. In-place updates preserve the app's database and saved photos, provided that:
-
-- The application ID stays `com.makefit` and the APK uses the **same signing key**.
-- You do not uninstall the app or clear its storage.
-- Database changes include tested, non-destructive Room migrations. The current app registers migrations **1 → 2 → 3 → 4 → 5 → 6**; future schema changes must extend that chain.
-- The APK's `versionCode` is not lower than the installed version. Increment `versionCode` and update `versionName` in `app/build.gradle.kts` for each release.
-
-Export a backup from **Profile → Export backup** before important updates, and keep it outside the app's private storage. Back up `~/.android/debug.keystore` securely if using debug builds long-term: losing it or building on another computer with a different key prevents in-place updates. The delivered artifact may have been signed with a different debug key than your local build.
-
-If Android reports a signing-key mismatch, do **not** immediately uninstall. Use the original key if available. Otherwise export a backup from the installed app first, uninstall, install the newly signed APK, and restore the backup. Uninstalling deletes local data.
-
-### Build a signed release APK
-
-For long-term personal use or distribution, use a permanent private release keystore rather than a development key. Release signing is not configured in this repository; `./gradlew assembleRelease` alone does not produce an install-ready signed release APK.
-
-1. Run `./gradlew testDebugUnitTest lintDebug` and export a backup from your phone.
-2. Increment `versionCode` and set `versionName` in `app/build.gradle.kts`.
-3. In Android Studio, choose **Build → Generate Signed Bundle / APK → APK**, select the `app` module, and create or select a release keystore.
-4. Select the **release** build variant and finish the wizard. Use Android Studio's completion notification to locate the signed APK, then install it using the same `adb -d install -r /path/to/signed.apk` command.
-5. Securely back up the keystore, alias, and passwords. Reuse that key for every subsequent release; never commit the keystore or passwords to Git.
-
-A release APK signed with a new key cannot replace an existing debug-signed installation in place. Export, uninstall, install, and restore once when switching keys. Subsequent releases signed with the same release key update normally without wiping data.
-
-For the provisioned toolchain in this workspace (temporary, not portable):
-
-```sh
-export JAVA_HOME=/tmp/make-fit-tools/java
-export ANDROID_HOME=/tmp/make-fit-tools/android
-export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
-./gradlew assembleDebug testDebugUnitTest lintDebug
-```
-
-## Run locally for development
-
-This is a native Android app, not a desktop or browser app. On your computer, run it in an **Android emulator**; no backend server or account is needed.
+Built APK path: `app/build/outputs/apk/debug/app-debug.apk`.
 
 ### Android Studio (recommended)
 
-1. Install Android Studio and open this repository's root folder (the folder containing `settings.gradle.kts`).
-2. In **Settings → Build, Execution, Deployment → Build Tools → Gradle**, select **JDK 17** as the Gradle JDK. Let Gradle sync finish.
-3. In **Tools → SDK Manager**, install Android SDK Platform 35. Under **SDK Tools**, install Android SDK Build-Tools 35.0.0, Android SDK Platform-Tools, Android Emulator, and Android SDK Command-line Tools (latest).
-4. Open **Tools → Device Manager → Create Virtual Device**. Choose a phone, then download an Android 15 / API 35 system image matching your computer: **x86_64** for Intel/AMD or **arm64-v8a** for Apple Silicon. Finish creating the device and start it.
-5. Select the **app** run configuration and the emulator in the toolbar, then click **Run ▶**. Studio builds, installs, and launches Make Fit.
-6. Edit Kotlin files under `app/src/main/java/com/makefit/` and click Run again to rebuild/relaunch. Use **Debug** for breakpoints and **Logcat** for runtime errors. **App Inspection → Database Inspector** lets you inspect the running app's Room database.
+1. Open the repository root folder (containing `settings.gradle.kts`) in Android Studio.
+2. In **Settings → Build, Execution, Deployment → Build Tools → Gradle**, select **JDK 17** as the Gradle JDK and let Gradle sync finish.
+3. In **Tools → SDK Manager**, install **Android SDK Platform 35**, **Android SDK Build-Tools 35.0.0**, **Android SDK Platform-Tools**, **Android Emulator**, and **Android SDK Command-line Tools (latest)**.
+4. Create an Android 15 (API 35) virtual device in **Tools → Device Manager** (`x86_64` on Intel/AMD or `arm64-v8a` on Apple Silicon).
+5. Select the **app** configuration and your emulator, then click **Run ▶**.
 
-Normal rebuilds/reinstalls preserve emulator data. Uninstalling the app, clearing its storage, or wiping the virtual device deletes it; export a backup first if you want to keep your development entries.
+Normal rebuilds keep emulator data intact; uninstalling or wiping the emulator clears it.
 
-### Quick terminal launch: existing Pixel_7 emulator (Linux)
+### Install a fresh build on your phone
 
-If Android Studio reports **“The emulator process for AVD Pixel_7 has terminated”**, try launching it directly with software graphics and snapshots disabled. These commands assume the `Pixel_7` virtual device already exists, the SDK is at `$HOME/Android/Sdk`, and JDK 17 is available (see Build above).
+1. Enable **Developer options → USB debugging** on your phone.
+2. Connect via USB, unlock the phone, and accept the debugging prompt.
+3. Run from the repository root:
+   ```sh
+   export ANDROID_HOME="$HOME/Android/Sdk"
+   export PATH="$ANDROID_HOME/platform-tools:$PATH"
+   ./gradlew assembleDebug &&
+   adb -d install -r app/build/outputs/apk/debug/app-debug.apk
+   ```
 
-From the repository root, run this in one terminal and leave it open:
+Use `-s <serial>` (from `adb devices`) instead of `-d` if multiple physical devices are connected. Note that building does not automatically update the snapshot APK in `artifacts/`.
+
+### Updating without losing data
+
+Reinstalling with `adb -d install -r ...` or tapping **Update** on a newer APK preserves your database and saved photos as long as:
+
+- The application ID stays `com.makefit` and the APK uses the **same signing key**.
+- You don't uninstall the app or clear its storage.
+- Any database schema change adds a tested, non-destructive Room migration (the current chain covers **v1 → v9**).
+- `versionCode` in `app/build.gradle.kts` is greater than or equal to the installed build (increment `versionCode` and update `versionName` for each release).
+
+> **Tip:** Export a backup from **Profile → Export backup** before major updates, and keep `~/.android/debug.keystore` backed up if you install debug builds long-term. If Android reports a signing-key mismatch, export a backup from the installed app **before** uninstalling, install the new APK, and restore.
+
+### Building a signed release APK
+
+For long-term personal use or distribution, sign releases with your own private keystore (`./gradlew assembleRelease` alone does not sign the APK):
+
+1. Run `./gradlew testDebugUnitTest lintDebug` and export a backup from your phone.
+2. Bump `versionCode` and `versionName` in `app/build.gradle.kts`.
+3. In Android Studio, open **Build → Generate Signed Bundle / APK → APK**, select the `app` module, and create or choose your release keystore.
+4. Choose the **release** build variant, finish the wizard, and install the signed APK via `adb -d install -r /path/to/signed.apk`.
+5. Back up your keystore, alias, and passwords securely—never commit them to Git.
+
+Switching from a debug-signed build to a release-signed build requires a one-time export → uninstall → install → restore. Subsequent builds signed with the same release key update in place.
+
+### Command-line emulator setup (Linux / macOS)
 
 ```sh
-~/Android/Sdk/emulator/emulator -avd Pixel_7 -no-snapshot -gpu software
-```
-
-In a **second terminal**, also at the repository root, build, install, and launch the app:
-
-```sh
-export ANDROID_HOME="$HOME/Android/Sdk"
-export PATH="$ANDROID_HOME/platform-tools:$PATH"
-
-adb -e wait-for-device
-until [ "$(adb -e shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do sleep 2; done
-
-./gradlew :app:installDebug &&
-adb -e shell am start -n com.makefit/.MainActivity
-```
-
-Keep only one emulator running for these commands. If startup fails, check the first terminal's output; if building or installing fails, check the second terminal. The boot-wait loop waits until Android finishes starting; press Ctrl+C if the emulator crashes or never boots.
-
-### Command line (Linux / Intel Mac)
-
-The commands below assume JDK 17 and Android command-line tools are already installed. Set `ANDROID_HOME` to the SDK location shown in Android Studio's SDK Manager (commonly `$HOME/Android/Sdk` on Linux or `$HOME/Library/Android/sdk` on macOS).
-
-```sh
-# Run from the repository root. Replace these paths with your local installations.
 export JAVA_HOME=/path/to/jdk-17
 export ANDROID_HOME=/path/to/android-sdk
 export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 
-# One-time setup. Accept the SDK licenses when prompted.
+# One-time setup (use arm64-v8a instead of x86_64 on Apple Silicon)
 sdkmanager --licenses
 sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'platform-tools' \
   'emulator' 'system-images;android-35;google_apis;x86_64'
 echo no | avdmanager create avd --name make-fit-dev \
   --package 'system-images;android-35;google_apis;x86_64' --device pixel_2
 
-# Start the emulator window. Leave it running while developing.
+# Start the emulator and wait for boot
 emulator -avd make-fit-dev &
 adb -e wait-for-device
 until [ "$(adb -e shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do sleep 1; done
 
-# Build from source, install, and launch.
+# Build, install, and launch
 ./gradlew installDebug
 adb -e shell am start -n com.makefit/.MainActivity
 ```
 
-On Apple Silicon, substitute `arm64-v8a` for `x86_64` in **both** system-image package strings. On Windows, use Android Studio above or adapt the environment variables for PowerShell and use `gradlew.bat` instead of `./gradlew`.
-
-After editing code, rerun `./gradlew installDebug` and the launch command. To force a fresh process without deleting data:
-
-```sh
-adb -e shell am force-stop com.makefit
-adb -e shell am start -n com.makefit/.MainActivity
-```
-
-The `adb -e` examples assume exactly one running emulator. For multiple emulators, replace `-e` with `-s <serial>` from `adb devices`. Run `./gradlew connectedDebugAndroidTest` for device tests; these tests reset test data, so use a disposable emulator.
-
-### Using the toolchain already provisioned in this workspace
-
-If `/tmp/make-fit-tools/` still exists, you can skip toolchain downloads and use the existing API 35 virtual device:
-
-```sh
-export JAVA_HOME=/tmp/make-fit-tools/java
-export ANDROID_HOME=/tmp/make-fit-tools/android
-export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
-emulator -avd make-fit-test &
-adb -e wait-for-device
-until [ "$(adb -e shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do sleep 1; done
-./gradlew installDebug
-adb -e shell am start -n com.makefit/.MainActivity
-```
-
-This toolchain is temporary and may disappear after cleanup or reboot. Use the Android Studio setup for a lasting development environment.
+On Windows, use Android Studio or adapt the environment variables for PowerShell and run `gradlew.bat`.
 
 ### Troubleshooting
 
-- **SDK location not found:** set `ANDROID_HOME`, or add `sdk.dir=/absolute/path/to/android-sdk` to `local.properties`.
-- **Java/Gradle compatibility error:** check `java -version`, `JAVA_HOME`, and the Studio Gradle JDK setting. JDK 17 is the baseline; the installed JDK 21 shown above also runs this wrapper. The terminal needs its own Java configuration even if Android Studio builds successfully.
-- **Emulator won't start or is very slow:** enable CPU virtualization in BIOS/UEFI. On Linux, ensure your user can access `/dev/kvm`. On Apple Silicon, use an ARM64 system image.
-- **No devices available:** start the virtual device, wait for its home screen, and check `adb devices`.
-- **Install fails with a signing-key mismatch:** reuse the original signing key if possible. Otherwise export existing data **before** uninstalling, install the newly signed build, and restore the backup; see **Update without wiping data** above.
+- **`JAVA_HOME is not set` or Java/Gradle mismatch:** Point `JAVA_HOME` at an installed JDK (17+) and add `$JAVA_HOME/bin` to `PATH` (for example in `~/.bashrc` or `~/.zshrc`), then verify with `java -version`.
+- **SDK location not found:** Set `ANDROID_HOME` or add `sdk.dir=/absolute/path/to/android-sdk` to `local.properties`.
+- **Emulator crashes on launch or runs slowly:** Enable CPU virtualization in BIOS/UEFI, verify `/dev/kvm` permissions on Linux, use an `arm64-v8a` image on Apple Silicon, or try launching from a terminal with `emulator -avd <name> -no-snapshot -gpu software`.
+- **No devices available:** Wait for the emulator home screen or unlock your phone, then check `adb devices`.
+- **Signing-key mismatch on install:** Reuse the original signing key if available; otherwise export a backup from the installed app first, uninstall, install the new build, and restore.
 
-## Use
+## Project structure
 
-- **Date selector:** shared by all four tabs; Previous/Next, Today, or enter an ISO calendar date. Historical entries never shift with time zone changes.
-- **Meals:** enter a nutrition label with a title, optional description/brand, and required serving size, serving units, calories, protein, carbs, and fat (enter zero where appropriate). Log it for the selected day and meal using 0.5, 1, 1.5, 2, 2.5, or 3 portions, or any positive quantity in an available unit. One portion equals one label serving.
-- **Food-specific equivalents:** each editor line describes what one label serving equals: for a 1 egg label, `g=50` means one egg weighs 50 g; for a 100 g label, `cup=0.5` means that serving is half a cup. Weight units (g/kg/oz/lb) and volume units (ml/l) convert within their own families. A named food can use weight or volume only after that family is explicitly mapped. Cups need a food-specific mapping; density is never guessed, so apples do not offer liters by default. Existing equivalents are preserved and shown using this label-oriented format.
-- **Historical food entries:** nutrition and serving mappings are frozen when logged. Portion edits use that snapshot. Food edits apply to future entries. Archive hides a food from logging without removing history; Unarchive restores it.
-- **Copying:** copy one meal or a whole day to any date. Copies append without replacing existing entries. Individual entries can be duplicated or removed with Undo.
-- **Workouts:** create strength/cardio exercises with comma-separated tags, then create a session or an ordered routine. Edit each exercise's sets or cardio targets independently. Blank strength load means unweighted. Cardio pace is calculated from duration/distance when both exist; otherwise optional manual pace is used.
-- **Completion:** starting a routine creates a planned session. Mark exercises complete explicitly; a nonempty session counts only when every exercise is complete. Repeating a session resets completion and preserves values as editable defaults. Monday starts each week.
-- **Weight:** select a date and record/edit its one weight and optional note. Delete the selected date's record in Profile. Charts retain missing-weight gaps and offer expandable text data lists.
-- **Goals:** optional manual targets only. No calculated dietary recommendations or invented personal goals.
+All application code lives in `app/src/main/java/com/makefit/`:
 
-## Backups and privacy
-
-Profile → **Export backup** opens Android's document picker. Backups are versioned, unencrypted JSON containing all library data, snapshots, routines, sessions, weights, and profile targets. Choose a trusted destination. The document picker may offer third-party storage apps; sending an export there is your explicit choice.
-
-**Restore backup** reads and validates the entire file (10 MB safety limit), shows a summary, and requires confirmation before replacing the database. Unsupported versions, invalid/missing fields, inconsistent snapshots, duplicate IDs, and invalid numbers are rejected. Restore is transactional: a database write failure rolls back all changes. Export current data before restoring; successful replacement cannot be undone.
-
-The app has no network permission, accounts, analytics, cloud sync, or automatic Android backup/device transfer. Keep your manual exports safe: they are the recovery mechanism if the device is lost or the app is uninstalled.
-
-## Source map
-
-- `Models.kt`: models, units/servings, snapshot calculations, validation, backup schema, dates.
-- `Storage.kt`: Room entities/DAO wiring, JSON type converters for nested snapshots, transaction boundaries, repository flows. Schema: `app/schemas/`.
-- `MainActivity.kt`: single activity, ViewModel, bounded document I/O.
-- `App.kt`: theme, navigation, shared date, snackbars/Undo, restore confirmation.
-- `*Ui.kt`, `UiComponents.kt`: screens, charts with text alternatives, scrollable editors.
-- `app/src/test/`: JVM domain tests.
-- `app/src/androidTest/`: Room integration and Compose food/routine/weight flow tests.
+- `Models.kt` — Room entities, domain models, unit conversions, snapshot calculations, validation, and backup schema.
+- `Storage.kt` — Room `FitDao`, `FitDatabase` (v9), migrations, JSON converters, and repository flows (`app/schemas/`).
+- `MainActivity.kt` — Single activity, `FitViewModel`, and document I/O.
+- `App.kt` — Material 3 light/dark theme, navigation, shared date state, snackbars/Undo, and restore confirmation.
+- Feature & UI files — `DashboardUi.kt`, `FoodUi.kt`, `FoodLibraryUi.kt`, `FoodPickerUi.kt`, `FoodImport.kt`, `FoodImportUi.kt`, `FoodPhotos.kt`, `MealUi.kt`, `NutritionBreakdownUi.kt`, `ExerciseLibraryUi.kt`, `WorkoutUi.kt`, `Steps.kt`, `StepTracking.kt`, `StepsUi.kt`, `StepsBreakdownUi.kt`, `CsvExport.kt`, `CsvExportUi.kt`, `Notifications.kt`, `ReminderSettings.kt`, `NotificationSettingsUi.kt`, `DateNavigation.kt`, `UiComponents.kt`.
+- `app/src/test/` — JVM unit tests.
+- `app/src/androidTest/` — Room migration/integration and Compose UI tests.
 
 ## Verify
 
-With an emulator or USB-connected device:
+Run unit tests, lint, and debug build:
 
 ```sh
 ./gradlew testDebugUnitTest lintDebug assembleDebug
+```
+
+With an emulator or disposable test device connected (instrumented tests reset test data):
+
+```sh
 ./gradlew connectedDebugAndroidTest
 ```
 
-Reports are under `app/build/reports/`. See [VERIFICATION.md](VERIFICATION.md) for the checks actually run and remaining manual checks.
+Reports are written under `app/build/reports/`. See [VERIFICATION.md](VERIFICATION.md) for verification details.
